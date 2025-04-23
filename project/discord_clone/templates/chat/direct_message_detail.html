@@ -1,0 +1,713 @@
+{% extends "base.html" %}
+{% load static %}
+{% load message_filters %}
+
+{% block title %}Chat with {{ recipient.username }} - Discord Clone{% endblock %}
+
+{% block content %}
+<div class="dm-container">
+    <div class="dm-sidebar">
+        <div class="dm-header">
+            <h3>Direct Messages</h3>
+            <a href="{% url 'chat:direct_message_list' %}" class="btn-icon">
+                <i class="fas fa-plus"></i>
+            </a>
+        </div>
+        
+        <div class="dm-users">
+            {% for user in dm_users %}
+            <a href="{% url 'chat:direct_messages' user.id %}" class="dm-user-item {% if user.id == recipient.id %}active{% endif %}">
+                {% if user.profile.avatar %}
+                    <img src="{{ user.profile.avatar.url }}" alt="{{ user.username }}" class="dm-avatar">
+                {% else %}
+                    <img src="{% static 'images/default-avatar.svg' %}" alt="{{ user.username }}" class="dm-avatar">
+                {% endif %}
+                <div class="dm-user-info">
+                    <div class="dm-user-row">
+                        <span class="dm-username">{{ user.username }}</span>
+                        {% if user.unread_count > 0 %}
+                        <span class="dm-unread-count">{{ user.unread_count }}</span>
+                        {% endif %}
+                    </div>
+                    <span class="dm-status {% if user.profile.online %}online{% else %}offline{% endif %}">
+                        {% if user.profile.online %}Online{% else %}Offline{% endif %}
+                    </span>
+                </div>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <div class="dm-main">
+        <div class="dm-chat-header">
+            <div class="dm-recipient-info">
+                {% if recipient.profile.avatar %}
+                    <img src="{{ recipient.profile.avatar.url }}" alt="{{ recipient.username }}" class="dm-recipient-avatar">
+                {% else %}
+                    <img src="{% static 'images/default-avatar.svg' %}" alt="{{ recipient.username }}" class="dm-recipient-avatar">
+                {% endif %}
+                <div class="dm-recipient-details">
+                    <h3>{{ recipient.username }}</h3>
+                    <span class="dm-recipient-status {% if recipient.profile.online %}online{% else %}offline{% endif %}">
+                        {% if recipient.profile.online %}Online{% else %}Offline{% endif %}
+                    </span>
+                </div>
+            </div>
+        </div>
+
+        <div class="dm-messages-container">
+            {% if messages_list %}
+                <div class="dm-messages-list">
+                    {% for dm in messages_list %}
+                    <div class="dm-message-item {% if dm.sender == request.user %}sent{% else %}received{% endif %}">
+                        <div class="dm-message-avatar">
+                            {% if dm.sender.profile.avatar %}
+                                <img src="{{ dm.sender.profile.avatar.url }}" alt="{{ dm.sender.username }}">
+                            {% else %}
+                                <img src="{% static 'images/default-avatar.svg' %}" alt="{{ dm.sender.username }}">
+                            {% endif %}
+                        </div>
+                        <div class="dm-message-content">
+                            <div class="dm-message-header">
+                                <span class="dm-message-author">
+                                    {% if dm.sender == request.user %}You{% else %}{{ dm.sender.username }}{% endif %}
+                                </span>
+                                <span class="dm-message-timestamp">{{ dm.created_at|date:"M d, g:i A" }}</span>
+                            </div>
+                            <div class="dm-message-text">{{ dm.content|format_message }}</div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="no-messages">
+                    <div class="welcome-dm">
+                        <div class="dm-icon">
+                            <i class="fas fa-comment"></i>
+                        </div>
+                        <h1>Start a conversation with {{ recipient.username }}</h1>
+                        <p>This is the beginning of your direct message history with <strong>{{ recipient.username }}</strong>.</p>
+                    </div>
+                </div>
+            {% endif %}
+        </div>
+
+        <div class="dm-message-form">
+            <form method="post" id="dmForm">
+                {% csrf_token %}
+                <div class="dm-input-container">
+                    <textarea name="content" id="dmContent" class="dm-textarea" placeholder="Message @{{ recipient.username }}..." required></textarea>
+                    <button type="submit" class="btn-send">
+                        <i class="fas fa-paper-plane"></i>
+                    </button>
+                </div>
+                <div class="dm-hint">Press Shift+Enter for a new line</div>
+            </form>
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    const messageTextarea = document.getElementById('dmContent');
+    const messageForm = document.getElementById('dmForm');
+    const messagesContainer = document.querySelector('.dm-messages-container');
+    const messagesList = document.querySelector('.dm-messages-list') || document.createElement('div');
+    
+    if (!document.querySelector('.dm-messages-list')) {
+        messagesList.classList.add('dm-messages-list');
+        messagesContainer.innerHTML = '';
+        messagesContainer.appendChild(messagesList);
+    }
+    
+    // Initialize WebSocket connection
+    const recipientId = "{{ recipient.id }}";
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    let chatSocket;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 5;
+    
+    function connectWebSocket() {
+        try {
+            console.log("Attempting WebSocket connection to: " + protocol + '//' + window.location.host + '/ws/chat/direct/' + recipientId + '/');
+            chatSocket = new WebSocket(
+                protocol + '//' + window.location.host + '/ws/chat/direct/' + recipientId + '/'
+            );
+            
+            // Handle messages received from WebSocket
+            chatSocket.onmessage = function(e) {
+                const data = JSON.parse(e.data);
+                console.log("Received WebSocket message:", data);
+                
+                // Skip connection confirmation messages
+                if (data.type === 'connection_established') {
+                    console.log("Connection confirmed:", data.message);
+                    return;
+                }
+                
+                // Skip error messages
+                if (data.type === 'error') {
+                    console.error("WebSocket error:", data.message);
+                    return;
+                }
+                
+                // Ensure we have the required fields for a chat message
+                if (!data.message || !data.sender_id || !data.message_id) {
+                    console.error("Received incomplete message data:", data);
+                    return;
+                }
+                
+                const isCurrentUser = parseInt(data.sender_id) === parseInt("{{ request.user.id }}");
+                
+                // Create message element
+                const messageItem = document.createElement('div');
+                messageItem.classList.add('dm-message-item');
+                messageItem.classList.add(isCurrentUser ? 'sent' : 'received');
+                
+                // Format timestamp
+                const timestamp = new Date(data.timestamp);
+                const formattedTime = timestamp.toLocaleString('en-US', { 
+                    month: 'short', 
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    hour12: true
+                });
+                
+                // Create avatar element
+                const avatarDiv = document.createElement('div');
+                avatarDiv.className = 'dm-message-avatar';
+                
+                const avatarImg = document.createElement('img');
+                if (isCurrentUser) {
+                    avatarImg.src = '{% if request.user.profile.avatar %}{{ request.user.profile.avatar.url }}{% else %}{% static "images/default-avatar.svg" %}{% endif %}';
+                    avatarImg.alt = '{{ request.user.username }}';
+                } else {
+                    avatarImg.src = '{% if recipient.profile.avatar %}{{ recipient.profile.avatar.url }}{% else %}{% static "images/default-avatar.svg" %}{% endif %}';
+                    avatarImg.alt = '{{ recipient.username }}';
+                }
+                avatarDiv.appendChild(avatarImg);
+                
+                // Create message content
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'dm-message-content';
+                
+                const headerDiv = document.createElement('div');
+                headerDiv.className = 'dm-message-header';
+                
+                const authorSpan = document.createElement('span');
+                authorSpan.className = 'dm-message-author';
+                authorSpan.textContent = isCurrentUser ? 'You' : '{{ recipient.username }}';
+                
+                const timestampSpan = document.createElement('span');
+                timestampSpan.className = 'dm-message-timestamp';
+                timestampSpan.textContent = formattedTime;
+                
+                headerDiv.appendChild(authorSpan);
+                headerDiv.appendChild(timestampSpan);
+                
+                const textDiv = document.createElement('div');
+                textDiv.className = 'dm-message-text';
+                textDiv.textContent = data.message;
+                
+                contentDiv.appendChild(headerDiv);
+                contentDiv.appendChild(textDiv);
+                
+                // Assemble message item
+                messageItem.appendChild(avatarDiv);
+                messageItem.appendChild(contentDiv);
+                
+                // Add message to messages list
+                messagesList.appendChild(messageItem);
+                
+                // Scroll to bottom of messages container
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            };
+            
+            chatSocket.onclose = function(e) {
+                console.error('Chat socket closed unexpectedly', e);
+                
+                // Only attempt reconnection if not manually closed and under max attempts
+                if (!e.wasClean && reconnectAttempts < maxReconnectAttempts) {
+                    reconnectAttempts++;
+                    console.log(`Attempting to reconnect (${reconnectAttempts}/${maxReconnectAttempts})...`);
+                    
+                    // Try to reconnect after a delay with increasing backoff
+                    setTimeout(function() {
+                        connectWebSocket();
+                    }, 1000 * reconnectAttempts);
+                } else if (reconnectAttempts >= maxReconnectAttempts) {
+                    console.error('Max reconnection attempts reached');
+                    // Show an error message instead of reloading
+                    const errorMessage = document.createElement('div');
+                    errorMessage.className = 'websocket-error';
+                    errorMessage.innerHTML = '<p>Connection lost. <button id="manual-reconnect">Try to reconnect</button> or <button id="manual-reload">reload the page</button>.</p>';
+                    
+                    // Add at the top of the messages container
+                    messagesContainer.prepend(errorMessage);
+                    
+                    document.getElementById('manual-reconnect').addEventListener('click', function() {
+                        errorMessage.remove();
+                        reconnectAttempts = 0;
+                        connectWebSocket();
+                    });
+                    
+                    document.getElementById('manual-reload').addEventListener('click', function() {
+                        window.location.reload();
+                    });
+                }
+            };
+            
+            chatSocket.onerror = function(err) {
+                console.error('WebSocket encountered an error:', err);
+            };
+            
+            // Reset reconnect counter when successfully connected
+            chatSocket.onopen = function() {
+                console.log('WebSocket connection established');
+                reconnectAttempts = 0;
+            };
+        } catch (err) {
+            console.error('Error creating WebSocket connection:', err);
+        }
+    }
+    
+    // Initialize the connection
+    connectWebSocket();
+    
+    // Send message via WebSocket when form is submitted
+    messageForm.addEventListener('submit', function(event) {
+        event.preventDefault();
+        
+        const message = messageTextarea.value.trim();
+        if (message) {
+            // Check if socket is connected before sending
+            if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+                chatSocket.send(JSON.stringify({
+                    'message': message
+                }));
+                
+                // Clear input field
+                messageTextarea.value = '';
+                messageTextarea.style.height = 'auto';
+            } else {
+                console.error('WebSocket is not connected');
+                alert('Unable to send message - connection lost. Please try again.');
+            }
+        }
+    });
+    
+    // Handle Shift+Enter for new line, Enter for submit
+    messageTextarea.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter') {
+            if (event.shiftKey) {
+                // Allow default behavior (new line) for Shift+Enter
+            } else {
+                // Submit form on Enter without shift
+                event.preventDefault();
+                messageForm.dispatchEvent(new Event('submit'));
+            }
+        }
+    });
+    
+    // Auto-resize textarea as user types
+    messageTextarea.addEventListener('input', function() {
+        // Reset height to auto first to get accurate scrollHeight
+        this.style.height = 'auto';
+        
+        // Set new height based on content
+        const newHeight = Math.min(this.scrollHeight, 200);
+        this.style.height = newHeight + 'px';
+    });
+    
+    // Scroll to bottom of messages container
+    if (messagesContainer) {
+        messagesContainer.scrollTop = messagesContainer.scrollHeight;
+    }
+    
+    // Focus on textarea when page loads
+    messageTextarea.focus();
+});
+</script>
+
+<style>
+.dm-container {
+    display: flex;
+    height: calc(100vh - 60px);
+    background-color: #36393f;
+    overflow: hidden;
+    width: 100%;
+}
+
+.dm-sidebar {
+    width: 240px;
+    background-color: #2f3136;
+    border-right: 1px solid #42464D;
+    display: flex;
+    flex-direction: column;
+}
+
+.dm-header {
+    padding: 16px;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    border-bottom: 1px solid #42464D;
+}
+
+.dm-header h3 {
+    margin: 0;
+    color: #ffffff;
+    font-size: 16px;
+}
+
+.dm-users {
+    flex: 1;
+    overflow-y: auto;
+    padding: 8px 0;
+}
+
+.dm-user-item {
+    display: flex;
+    align-items: center;
+    padding: 10px 16px;
+    text-decoration: none;
+    color: #dcddde;
+    border-radius: 4px;
+    margin: 2px 8px;
+}
+
+.dm-user-item:hover {
+    background-color: #36393f;
+}
+
+.dm-user-item.active {
+    background-color: #42464D;
+}
+
+.dm-avatar {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    margin-right: 10px;
+}
+
+.dm-avatar-placeholder {
+    width: 32px;
+    height: 32px;
+    border-radius: 50%;
+    background-color: #7289da;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    font-weight: bold;
+    margin-right: 10px;
+}
+
+.dm-user-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.dm-user-row {
+    display: flex;
+    align-items: center;
+}
+
+.dm-username {
+    font-weight: 500;
+    margin-bottom: 3px;
+}
+
+.dm-unread-count {
+    background-color: #f04747;
+    color: white;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 50%;
+    min-width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    margin-left: 5px;
+}
+
+.dm-status {
+    font-size: 12px;
+}
+
+.dm-status.online {
+    color: #43b581;
+}
+
+.dm-status.offline {
+    color: #747f8d;
+}
+
+.dm-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.dm-chat-header {
+    padding: 12px 16px;
+    border-bottom: 1px solid #42464D;
+    display: flex;
+    align-items: center;
+}
+
+.dm-recipient-info {
+    display: flex;
+    align-items: center;
+}
+
+.dm-recipient-avatar {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    margin-right: 10px;
+}
+
+.dm-recipient-avatar-placeholder {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    background-color: #7289da;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: bold;
+    margin-right: 10px;
+}
+
+.dm-recipient-status {
+    margin-left: 10px;
+    padding: 3px 8px;
+    border-radius: 12px;
+    font-size: 0.85rem;
+}
+
+.dm-recipient-status.online {
+    background-color: #43b581;
+}
+
+.dm-recipient-status.offline {
+    background-color: #747f8d;
+}
+
+.dm-messages-container {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 16px;
+}
+
+.dm-messages-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.dm-message-item {
+    display: flex;
+    margin-bottom: 16px;
+    width: 100%;
+}
+
+.dm-message-item.sent {
+    flex-direction: row-reverse;
+    justify-content: flex-start;
+}
+
+.dm-message-avatar {
+    margin-right: 16px;
+}
+
+.dm-message-item.sent .dm-message-avatar {
+    margin-right: 0;
+    margin-left: 16px;
+}
+
+.dm-message-content {
+    max-width: 70%;
+}
+
+.dm-message-item.sent .dm-message-content {
+    background-color: #4f545c;
+    border-radius: 16px 16px 0 16px;
+    padding: 10px 15px;
+    text-align: left;
+}
+
+.dm-message-item.received .dm-message-content {
+    background-color: #36393f;
+    border: 1px solid #4f545c;
+    border-radius: 16px 16px 16px 0;
+    padding: 10px 15px;
+}
+
+.dm-message-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.dm-message-author {
+    font-weight: 600;
+    margin-right: 8px;
+}
+
+.dm-message-timestamp {
+    font-size: 0.75rem;
+    color: #72767d;
+}
+
+.dm-message-text {
+    color: #dcddde;
+    white-space: pre-wrap;
+    word-break: break-word;
+}
+
+.no-messages {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    height: 100%;
+    color: #72767d;
+    text-align: center;
+}
+
+.welcome-dm {
+    max-width: 400px;
+}
+
+.dm-icon {
+    font-size: 40px;
+    color: #7289da;
+    margin-bottom: 16px;
+}
+
+.dm-message-form {
+    padding: 16px;
+    border-top: 1px solid #42464D;
+    position: sticky;
+    bottom: 0;
+    width: 100%;
+    background-color: #36393f;
+}
+
+.dm-input-container {
+    background-color: #40444b;
+    border-radius: 8px;
+    padding: 10px 16px;
+    position: relative;
+    display: flex;
+    align-items: center;
+}
+
+.dm-textarea {
+    flex: 1;
+    min-height: 20px;
+    max-height: 200px;
+    border: none;
+    background: transparent;
+    color: #dcddde;
+    font-size: 16px;
+    resize: none;
+    outline: none;
+    padding: 0;
+    margin: 0;
+    font-family: inherit;
+}
+
+.dm-hint {
+    font-size: 12px;
+    color: #72767d;
+    margin-top: 5px;
+    padding-left: 10px;
+}
+
+.btn-send {
+    background: #5865f2;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 36px;
+    height: 36px;
+    cursor: pointer;
+    transition: background-color 0.2s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-left: 10px;
+}
+
+.btn-send i {
+    font-size: 16px;
+}
+
+.btn-send:hover {
+    background: #4752c4;
+}
+
+.dm-message-item.sent .dm-message-author {
+    color: #5865f2;
+}
+
+.dm-message-item.received .dm-message-author {
+    color: #ffffff;
+}
+
+.dm-message-avatar img, .avatar-placeholder {
+    width: 40px;
+    height: 40px;
+    border-radius: 50%;
+}
+
+.avatar-placeholder {
+    background-color: #7289da;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 16px;
+    font-weight: bold;
+}
+
+.websocket-error {
+    background-color: #f04747;
+    color: white;
+    padding: 10px 15px;
+    margin: 10px 0;
+    border-radius: 4px;
+    text-align: center;
+}
+
+.websocket-error p {
+    margin: 0 0 10px 0;
+}
+
+.websocket-error button {
+    background-color: white;
+    color: #f04747;
+    border: none;
+    padding: 5px 10px;
+    margin: 0 5px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.websocket-error button:hover {
+    background-color: #e0e0e0;
+}
+</style>
+{% endblock %} 

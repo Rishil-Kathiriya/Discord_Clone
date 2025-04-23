@@ -1,0 +1,280 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Delete Account - Discord Clone{% endblock %}
+
+{% block content %}
+<div class="delete-account-container">
+    <div class="delete-account-card">
+        <h2>Delete Your Account</h2>
+        
+        <div class="warning">
+            <i class="fas fa-exclamation-triangle"></i>
+            <p>Warning: This action cannot be undone!</p>
+        </div>
+        
+        {% if owns_servers %}
+        <div class="error-message">
+            <i class="fas fa-exclamation-circle"></i>
+            <div class="error-content">
+                <p><strong>You must transfer ownership of your servers before deleting your account.</strong></p>
+                <p>Please transfer ownership of the following servers first:</p>
+                <ul>
+                    {% for server in owned_servers %}
+                    <li>
+                        <a href="{% url 'server_channels:server_detail' server.id %}">{{ server.name }}</a>
+                        <a href="{% url 'server_channels:transfer_ownership' server.id %}" class="transfer-link">
+                            <i class="fas fa-exchange-alt"></i> Transfer Ownership
+                        </a>
+                    </li>
+                    {% endfor %}
+                </ul>
+                <p>You can transfer ownership by going to server settings and selecting a new owner.</p>
+            </div>
+        </div>
+        <div class="form-actions" style="margin-top: 20px; justify-content: center;">
+            <a href="{% url 'users:profile' %}" class="btn-secondary">Return to Profile</a>
+        </div>
+        {% else %}
+        <div class="delete-account-info">
+            <p>Deleting your account will permanently remove:</p>
+            <ul>
+                <li>Your profile information</li>
+                <li>Your message history</li>
+                <li>Your friendships and connections</li>
+                <li>Access to servers you've joined</li>
+            </ul>
+            <p>Servers you own will need to be transferred to another user before deleting your account.</p>
+        </div>
+        
+        <div class="confirmation-form">
+            <form method="post" id="delete-account-form" action="{% url 'users:delete_account' %}">
+                {% csrf_token %}
+                <div class="form-group">
+                    <input type="checkbox" id="confirm-delete" name="confirm_delete" required>
+                    <label for="confirm-delete">I understand that this action is permanent</label>
+                </div>
+                
+                <div class="form-actions">
+                    <a href="{% url 'users:profile' %}" class="btn-secondary">Cancel</a>
+                    <button type="submit" class="btn-danger" id="delete-account-btn">Delete Account</button>
+                </div>
+            </form>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const form = document.getElementById('delete-account-form');
+        const submitBtn = document.getElementById('delete-account-btn');
+        
+        submitBtn.addEventListener('click', function(e) {
+            console.log('Delete button clicked');
+            e.preventDefault(); // Prevent default button behavior
+            
+            // Ensure the checkbox is checked
+            const checkbox = document.getElementById('confirm-delete');
+            if (!checkbox.checked) {
+                console.log('Checkbox not checked');
+                alert('Please confirm that you understand this action is permanent');
+                return false;
+            }
+            
+            console.log('Form is valid, submitting...');
+            
+            // Manually submit the form with CSRF token
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+            const formData = new FormData();
+            formData.append('csrfmiddlewaretoken', csrfToken);
+            formData.append('confirm_delete', 'on');
+            
+            fetch('{% url "users:delete_account" %}', {
+                method: 'POST',
+                body: formData,
+                headers: {
+                    'X-Requested-With': 'XMLHttpRequest'
+                }
+            })
+            .then(response => {
+                console.log('Response received:', response);
+                if (response.redirected) {
+                    window.location.href = response.url;
+                } else {
+                    window.location.href = '{% url "core:home" %}';
+                }
+            })
+            .catch(error => {
+                console.error('Error:', error);
+                alert('An error occurred. Please try again.');
+            });
+        });
+        
+        form.addEventListener('submit', function(e) {
+            console.log('Form submitted');
+            // We're manually handling the submission, so prevent default
+            e.preventDefault();
+        });
+    });
+</script>
+
+<style>
+    .delete-account-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        height: calc(100vh - 60px);
+        padding: 20px;
+    }
+    
+    .delete-account-card {
+        background-color: #36393f;
+        border-radius: 5px;
+        padding: 30px;
+        width: 100%;
+        max-width: 600px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+    
+    .delete-account-card h2 {
+        color: #ffffff;
+        margin-top: 0;
+        margin-bottom: 20px;
+        text-align: center;
+    }
+    
+    .warning {
+        display: flex;
+        align-items: center;
+        background-color: rgba(240, 71, 71, 0.1);
+        padding: 15px;
+        border-radius: 5px;
+        margin-bottom: 20px;
+    }
+    
+    .warning i {
+        color: #f04747;
+        font-size: 24px;
+        margin-right: 15px;
+    }
+    
+    .warning p {
+        color: #f04747;
+        font-weight: bold;
+        margin: 0;
+    }
+    
+    .delete-account-info {
+        color: #dcddde;
+        margin-bottom: 25px;
+    }
+    
+    .delete-account-info ul {
+        padding-left: 20px;
+        margin: 10px 0;
+    }
+    
+    .delete-account-info li {
+        margin-bottom: 5px;
+    }
+    
+    .confirmation-form {
+        margin-top: 30px;
+    }
+    
+    .form-group {
+        display: flex;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+    
+    .form-group input[type="checkbox"] {
+        margin-right: 10px;
+    }
+    
+    .form-group label {
+        color: #dcddde;
+    }
+    
+    .form-actions {
+        display: flex;
+        justify-content: space-between;
+    }
+    
+    .btn-danger {
+        background-color: #f04747;
+        color: white;
+        border: none;
+        padding: 10px 20px;
+        border-radius: 3px;
+        cursor: pointer;
+        font-size: 14px;
+        font-weight: 600;
+        transition: background-color 0.2s;
+    }
+    
+    .btn-danger:hover {
+        background-color: #d84040;
+    }
+    
+    .error-message {
+        display: flex;
+        background-color: rgba(240, 71, 71, 0.1);
+        padding: 15px;
+        border-radius: 5px;
+        margin-bottom: 20px;
+        border: 1px solid rgba(240, 71, 71, 0.3);
+    }
+    
+    .error-message i {
+        color: #f04747;
+        font-size: 24px;
+        margin-right: 15px;
+        align-self: flex-start;
+    }
+    
+    .error-content {
+        color: #dcddde;
+    }
+    
+    .error-content p {
+        margin: 0 0 10px 0;
+    }
+    
+    .error-content strong {
+        color: #f04747;
+    }
+    
+    .error-content ul {
+        padding-left: 20px;
+        margin: 10px 0;
+    }
+    
+    .error-content li {
+        margin-bottom: 5px;
+    }
+    
+    .error-content a {
+        color: #7289da;
+        text-decoration: none;
+    }
+    
+    .error-content a:hover {
+        text-decoration: underline;
+    }
+    
+    .transfer-link {
+        margin-left: 10px;
+        padding: 2px 5px;
+        font-size: 12px;
+        background-color: rgba(114, 137, 218, 0.1);
+        border-radius: 3px;
+        border: 1px solid rgba(114, 137, 218, 0.3);
+    }
+    
+    .transfer-link:hover {
+        background-color: rgba(114, 137, 218, 0.2);
+    }
+</style>
+{% endblock %} 

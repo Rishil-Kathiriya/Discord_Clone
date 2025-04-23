@@ -1,0 +1,73 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}Discord Clone{% endblock %}</title>
+    <link rel="stylesheet" href="{{ static('css/styles.css') }}">
+    <!-- Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0/css/all.min.css">
+    {% block extra_css %}{% endblock %}
+</head>
+<body>
+    <div class="app-container">
+        {% if user.is_authenticated %}
+            <div class="sidebar">
+                <div class="servers-list">
+                    <div class="server-icon home">
+                        <a href="{{ url('home') }}">
+                            <i class="fas fa-home"></i>
+                        </a>
+                    </div>
+                    <div class="server-divider"></div>
+                    
+                    <!-- Server Icons -->
+                    {% for server in user.servers.all() %}
+                        <div class="server-icon">
+                            <a href="{{ url('server_detail', args=[server.id]) }}">
+                                {% if server.icon %}
+                                    <img src="{{ server.icon.url }}" alt="{{ server.name }}">
+                                {% else %}
+                                    <div class="server-initials">{{ server.name[:2] }}</div>
+                                {% endif %}
+                            </a>
+                        </div>
+                    {% endfor %}
+                    
+                    <!-- Add Server Button -->
+                    <div class="server-icon add-server">
+                        <a href="{{ url('create_server') }}">
+                            <i class="fas fa-plus"></i>
+                        </a>
+                    </div>
+                </div>
+                
+                {% block channel_sidebar %}{% endblock %}
+            </div>
+            
+            <div class="content-area">
+                <header class="channel-header">
+                    {% block header %}{% endblock %}
+                </header>
+                
+                <main class="main-content">
+                    {% block content %}{% endblock %}
+                </main>
+                
+                {% block chat_input %}{% endblock %}
+            </div>
+            
+            <div class="members-sidebar">
+                {% block members_sidebar %}{% endblock %}
+            </div>
+        {% else %}
+            <div class="auth-container">
+                {% block auth_content %}{% endblock %}
+            </div>
+        {% endif %}
+    </div>
+    
+    <script src="{{ static('js/main.js') }}"></script>
+    {% block extra_js %}{% endblock %}
+</body>
+</html> 

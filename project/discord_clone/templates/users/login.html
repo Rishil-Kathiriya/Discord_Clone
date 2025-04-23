@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}Login - Discord Clone{% endblock %}
+
+{% block auth_content %}
+<div class="auth-container">
+    <div class="auth-box login-box">
+        <h1>Welcome Back!</h1>
+        
+        {% if messages %}
+        <div class="alert alert-error">
+            {% for message in messages %}
+                <p>{{ message }}</p>
+            {% endfor %}
+        </div>
+        {% endif %}
+        
+        <form method="post" action="{% url 'users:login' %}" class="auth-form">
+            {% csrf_token %}
+            <div class="form-group">
+                <label for="username">Username</label>
+                <input type="text" name="username" id="username" required>
+            </div>
+            
+            <div class="form-group">
+                <label for="password">Password</label>
+                <input type="password" name="password" id="password" required>
+            </div>
+            
+            <button type="submit" class="btn btn-primary">Login</button>
+        </form>
+        
+        <div class="auth-links">
+            <p>Don't have an account? <a href="{% url 'users:register' %}">Register here</a></p>
+        </div>
+    </div>
+</div>
+{% endblock %} 

@@ -1,0 +1,272 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ target_user.username }}'s Profile - Discord Clone{% endblock %}
+
+{% block content %}
+<div class="profile-container">
+    <div class="profile-card">
+        <h2>{{ target_user.username }}'s Profile</h2>
+        
+        <div class="profile-content">
+            <div class="profile-avatar">
+                {% if target_user.profile.avatar %}
+                    <img src="{{ target_user.profile.avatar.url }}" alt="{{ target_user.username }}" class="avatar-img">
+                {% else %}
+                    <img src="{% static 'images/default-avatar.svg' %}" alt="{{ target_user.username }}" class="avatar-img">
+                {% endif %}
+            </div>
+            
+            <div class="profile-info">
+                <div class="profile-field">
+                    <label>Username</label>
+                    <p>{{ target_user.username }}</p>
+                </div>
+                
+                {% if target_user.profile.bio %}
+                <div class="profile-field">
+                    <label>Bio</label>
+                    <p>{{ target_user.profile.bio }}</p>
+                </div>
+                {% endif %}
+                
+                <div class="profile-field">
+                    <label>Status</label>
+                    <p class="status-badge {% if target_user.profile.online %}online{% else %}offline{% endif %}">
+                        {% if target_user.profile.online %}Online{% else %}Offline{% endif %}
+                    </p>
+                </div>
+            </div>
+        </div>
+        
+        <div class="profile-actions">
+            {% if are_friends %}
+                <a href="{% url 'chat:direct_messages' target_user.id %}" class="btn-primary">
+                    <i class="fas fa-comment"></i> Message
+                </a>
+            {% else %}
+                <form method="post" action="{% url 'core:send_friend_request' target_user.id %}">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-primary">
+                        <i class="fas fa-user-plus"></i> Add Friend
+                    </button>
+                </form>
+            {% endif %}
+            
+            {% if mutual_servers %}
+                <a href="#" class="btn-secondary" onclick="document.getElementById('mutual-servers-section').classList.toggle('hidden'); return false;">
+                    <i class="fas fa-server"></i> {{ mutual_servers|length }} Mutual Server{{ mutual_servers|length|pluralize }}
+                </a>
+            {% endif %}
+        </div>
+        
+        {% if mutual_servers %}
+        <div id="mutual-servers-section" class="mutual-servers hidden">
+            <h3>Mutual Servers</h3>
+            <ul class="mutual-server-list">
+                {% for server in mutual_servers %}
+                <li>
+                    <a href="{% url 'server_channels:server_detail' server.id %}">
+                        {% if server.icon %}
+                            <img src="{{ server.icon.url }}" alt="{{ server.name }}" class="server-icon-small">
+                        {% else %}
+                            <div class="server-icon-placeholder-small">{{ server.name|first|upper }}</div>
+                        {% endif %}
+                        <span>{{ server.name }}</span>
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .profile-container {
+        display: flex;
+        justify-content: center;
+        align-items: flex-start;
+        min-height: 100vh;
+        background-color: #36393f;
+        padding: 20px;
+    }
+    
+    .profile-card {
+        background-color: #2f3136;
+        border-radius: 8px;
+        box-shadow: 0 4px 8px rgba(0, 0, 0, 0.2);
+        width: 100%;
+        max-width: 600px;
+        padding: 20px;
+        color: #dcddde;
+    }
+    
+    .profile-content {
+        display: flex;
+        align-items: center;
+        margin-bottom: 20px;
+    }
+    
+    .profile-avatar {
+        margin-right: 20px;
+    }
+    
+    .avatar-img {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+    
+    .avatar-placeholder {
+        width: 80px;
+        height: 80px;
+        border-radius: 50%;
+        background-color: #7289da;
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 32px;
+        font-weight: bold;
+    }
+    
+    .profile-info {
+        flex: 1;
+    }
+    
+    .profile-field {
+        margin-bottom: 10px;
+    }
+    
+    .profile-field label {
+        display: block;
+        font-size: 0.8rem;
+        color: #b9bbbe;
+        margin-bottom: 3px;
+    }
+    
+    .profile-field p {
+        margin: 0;
+        font-size: 1rem;
+    }
+    
+    .status-badge {
+        display: inline-block;
+        padding: 3px 8px;
+        border-radius: 12px;
+        font-size: 0.85rem;
+    }
+    
+    .status-badge.online {
+        background-color: #43b581;
+    }
+    
+    .status-badge.offline {
+        background-color: #747f8d;
+    }
+    
+    .profile-actions {
+        display: flex;
+        gap: 10px;
+        margin-bottom: 20px;
+        flex-wrap: wrap;
+    }
+    
+    .profile-actions form {
+        margin: 0;
+    }
+    
+    .btn-primary, .btn-secondary {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 16px;
+        border-radius: 4px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        border: none;
+        text-decoration: none;
+        transition: background-color 0.2s;
+    }
+    
+    .btn-primary {
+        background-color: #7289da;
+        color: white;
+    }
+    
+    .btn-primary:hover {
+        background-color: #677bc4;
+    }
+    
+    .btn-secondary {
+        background-color: #4f545c;
+        color: white;
+    }
+    
+    .btn-secondary:hover {
+        background-color: #5d6269;
+    }
+    
+    .btn-primary i, .btn-secondary i {
+        margin-right: 6px;
+    }
+    
+    .mutual-servers {
+        margin-top: 15px;
+        border-top: 1px solid #40444b;
+        padding-top: 15px;
+    }
+    
+    .mutual-server-list {
+        list-style: none;
+        padding: 0;
+        margin: 10px 0 0 0;
+    }
+    
+    .mutual-server-list li {
+        margin-bottom: 8px;
+    }
+    
+    .mutual-server-list a {
+        display: flex;
+        align-items: center;
+        color: #dcddde;
+        text-decoration: none;
+        padding: 5px;
+        border-radius: 4px;
+        transition: background-color 0.2s;
+    }
+    
+    .mutual-server-list a:hover {
+        background-color: #40444b;
+    }
+    
+    .server-icon-small {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        margin-right: 8px;
+    }
+    
+    .server-icon-placeholder-small {
+        width: 24px;
+        height: 24px;
+        border-radius: 50%;
+        background-color: #7289da;
+        color: white;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        font-size: 0.8rem;
+        font-weight: bold;
+        margin-right: 8px;
+    }
+    
+    .hidden {
+        display: none;
+    }
+</style>
+{% endblock %} 

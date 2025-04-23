@@ -1,0 +1,38 @@
+{% extends "base.html" %}
+
+{% block title %}About - CommuneX{% endblock %}
+
+{% block content %}
+<div class="about-container">
+    <div class="about-content">
+        <h1>About CommuneX</h1>
+        
+        <section class="about-section">
+            <h2>What is CommuneX?</h2>
+            <p>CommuneX is a real-time communication platform that allows users to create servers, join channels, and interact with others through text messages and direct messaging.</p>
+        </section>
+        
+        <section class="about-section">
+            <h2>Features</h2>
+            <ul class="features-list">
+                <li>Create and join servers</li>
+                <li>Text channels for communication</li>
+                <li>Direct messaging</li>
+                <li>Message reactions</li>
+                <li>Server invitations</li>
+                <li>Friend system</li>
+                <li>User profiles and avatars</li>
+            </ul>
+        </section>
+        
+        <section class="about-section">
+            <h2>Get Started</h2>
+            <p>Join our community today by creating an account and connecting with friends!</p>
+            <div class="cta-buttons">
+                <a href="{% url 'users:register' %}" class="btn btn-primary">Create Account</a>
+                <a href="{% url 'users:login' %}" class="btn btn-secondary">Login</a>
+            </div>
+        </section>
+    </div>
+</div>
+{% endblock %} 

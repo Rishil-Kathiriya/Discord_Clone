@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block title %}Home - Discord Clone{% endblock %}
+
+{% block content %}
+<div class="home-container">
+    <div class="servers-sidebar">
+        <div class="servers-header">
+            <h2>Your Servers</h2>
+            <a href="{% url 'server_channels:create_server' %}" class="btn btn-primary">Create Server</a>
+        </div>
+        
+        <div class="servers-list">
+            {% for server in servers %}
+            <div class="server-item">
+                <a href="{% url 'server_channels:server_detail' server.id %}" class="server-link">
+                    {% if server.icon %}
+                        <img src="{{ server.icon.url }}" alt="{{ server.name }}" class="server-icon">
+                    {% else %}
+                        <div class="server-icon-placeholder">{{ server.name|first|upper }}</div>
+                    {% endif %}
+                    <span class="server-name">{{ server.name }}</span>
+                </a>
+            </div>
+            {% empty %}
+            <div class="no-servers">
+                <p>You haven't joined any servers yet.</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    
+    <div class="main-content">
+        <div class="welcome-section">
+            <h1>Welcome, {{ request.user.username }}!</h1>
+            <p>Select a server or create a new one to get started.</p>
+            <div class="quick-actions">
+                <a href="{% url 'server_channels:create_server' %}" class="btn btn-primary">Create Server</a>
+                <a href="{% url 'server_channels:server_list' %}" class="btn btn-secondary">Browse Servers</a>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %} 

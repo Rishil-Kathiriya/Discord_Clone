@@ -1,0 +1,193 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}Direct Messages - Discord Clone{% endblock %}
+
+{% block content %}
+<div class="dm-list-container">
+    <div class="dm-list-header">
+        <h2>Direct Messages</h2>
+    </div>
+    
+    {% if users %}
+    <div class="dm-list">
+        {% for user in users %}
+        <a href="{% url 'chat:direct_messages' user.id %}" class="dm-list-item">
+            <div class="dm-list-avatar">
+                {% if user.profile.avatar %}
+                    <img src="{{ user.profile.avatar.url }}" alt="{{ user.username }}" class="user-avatar">
+                {% else %}
+                    <img src="{% static 'images/default-avatar.svg' %}" alt="{{ user.username }}" class="user-avatar">
+                {% endif %}
+            </div>
+            <div class="dm-list-info">
+                <div class="dm-list-username">
+                    {{ user.username }}
+                    <span class="dm-list-status {% if user.profile.online %}online{% else %}offline{% endif %}">
+                        {% if user.profile.online %}Online{% else %}Offline{% endif %}
+                    </span>
+                    {% if user.unread_count > 0 %}
+                    <span class="dm-list-unread-count">{{ user.unread_count }}</span>
+                    {% endif %}
+                </div>
+                <div class="dm-list-last-message">
+                    {% if user.last_message %}
+                        {{ user.last_message|truncatechars:50 }}
+                    {% else %}
+                        Start a conversation
+                    {% endif %}
+                </div>
+            </div>
+        </a>
+        {% endfor %}
+    </div>
+    {% else %}
+    <div class="no-dm">
+        <div class="no-dm-content">
+            <div class="no-dm-icon">
+                <i class="fas fa-comment-slash"></i>
+            </div>
+            <h2>No messages yet</h2>
+            <p>When you start conversations with other users, they'll show up here.</p>
+            <a href="{% url 'core:my_friends' %}" class="btn-primary">
+                <i class="fas fa-user-friends"></i> Go to Friends
+            </a>
+        </div>
+    </div>
+    {% endif %}
+</div>
+
+<style>
+.dm-list-container {
+    background-color: #36393f;
+    color: #dcddde;
+    height: calc(100vh - 60px);
+    padding: 20px;
+    overflow-y: auto;
+}
+
+.dm-list-header {
+    margin-bottom: 20px;
+    padding-bottom: 10px;
+    border-bottom: 1px solid #4f545c;
+}
+
+.dm-list-header h2 {
+    color: #ffffff;
+    margin: 0;
+}
+
+.dm-list {
+    display: flex;
+    flex-direction: column;
+}
+
+.dm-list-item {
+    display: flex;
+    align-items: center;
+    padding: 12px;
+    text-decoration: none;
+    color: #dcddde;
+    border-radius: 4px;
+    margin-bottom: 8px;
+    transition: background-color 0.2s;
+}
+
+.dm-list-item:hover {
+    background-color: #4f545c;
+}
+
+.dm-list-avatar {
+    margin-right: 12px;
+}
+
+.user-avatar, .avatar-placeholder {
+    width: 48px;
+    height: 48px;
+    border-radius: 50%;
+}
+
+.avatar-placeholder {
+    background-color: #7289da;
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 20px;
+    font-weight: bold;
+}
+
+.dm-list-info {
+    flex: 1;
+}
+
+.dm-list-username {
+    font-weight: 500;
+    margin-bottom: 4px;
+    display: flex;
+    align-items: center;
+}
+
+.dm-list-status {
+    font-size: 12px;
+    padding: 2px 8px;
+    border-radius: 9px;
+    margin-left: 8px;
+}
+
+.dm-list-status.online {
+    background-color: #43b581;
+}
+
+.dm-list-status.offline {
+    background-color: #747f8d;
+}
+
+.dm-list-last-message {
+    font-size: 14px;
+    color: #b9bbbe;
+}
+
+.no-dm {
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    padding: 40px 0;
+    text-align: center;
+}
+
+.no-dm-content {
+    max-width: 400px;
+}
+
+.no-dm-icon {
+    font-size: 48px;
+    color: #72767d;
+    margin-bottom: 20px;
+}
+
+.no-dm h2 {
+    color: #ffffff;
+    margin-bottom: 10px;
+}
+
+.no-dm p {
+    color: #b9bbbe;
+}
+
+.dm-list-unread-count {
+    background-color: #f04747;
+    color: white;
+    font-size: 12px;
+    font-weight: bold;
+    border-radius: 50%;
+    min-width: 20px;
+    height: 20px;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    padding: 0 5px;
+    margin-left: 8px;
+}
+</style>
+{% endblock %} 

@@ -1,0 +1,49 @@
+{% extends "base.html" %}
+
+{% block title %}Create Server - Discord Clone{% endblock %}
+
+{% block content %}
+<div class="create-server-container">
+    <div class="create-server-box">
+        <h1>Create a Server</h1>
+        <p class="server-description">Give your new server a personality with a name and an icon. You can always change these later.</p>
+        
+        <form method="post" enctype="multipart/form-data" class="create-server-form">
+            {% csrf_token %}
+            
+            {% if form.errors %}
+            <div class="alert alert-error">
+                {% for field, errors in form.errors.items %}
+                    {% for error in errors %}
+                        <p>{{ error }}</p>
+                    {% endfor %}
+                {% endfor %}
+            </div>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="id_name">Server Name</label>
+                <input type="text" name="name" id="id_name" required maxlength="100" placeholder="Enter server name">
+                <div class="form-text">The name of your server (2-100 characters)</div>
+            </div>
+
+            <div class="form-group">
+                <label for="id_description">Server Description</label>
+                <textarea name="description" id="id_description" rows="3" placeholder="What is your server about?"></textarea>
+                <div class="form-text">A brief description of your server (optional)</div>
+            </div>
+
+            <div class="form-group">
+                <label for="id_icon">Server Icon</label>
+                <input type="file" name="icon" id="id_icon" accept="image/*">
+                <div class="form-text">Upload a server icon (optional)</div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Create Server</button>
+                <a href="{% url 'core:home' %}" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %} 

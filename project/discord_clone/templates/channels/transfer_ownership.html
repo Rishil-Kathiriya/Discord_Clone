@@ -1,0 +1,231 @@
+{% extends "base.html" %}
+
+{% block title %}Transfer Ownership - {{ server.name }} - Discord Clone{% endblock %}
+
+{% block content %}
+<div class="form-container">
+    <div class="form-card">
+        <h2>Transfer Ownership of {{ server.name }}</h2>
+        
+        <div class="warning">
+            <i class="fas fa-exclamation-triangle"></i>
+            <p>Warning: This action will make another user the owner of this server!</p>
+        </div>
+        
+        <p class="info-text">
+            You will remain an admin of the server, but you will no longer have owner privileges.
+            The new owner will have full control over the server, including the ability to:
+        </p>
+        
+        <ul class="permissions-list">
+            <li>Delete the server</li>
+            <li>Kick or ban members (including you)</li>
+            <li>Change server settings</li>
+            <li>Transfer ownership to someone else</li>
+        </ul>
+        
+        {% if members %}
+            <form method="post" id="transfer-form">
+                {% csrf_token %}
+                
+                <div class="form-group">
+                    <label for="new_owner">Select new owner:</label>
+                    <select name="new_owner" id="new_owner" class="form-control" required>
+                        <option value="">-- Select a member --</option>
+                        {% for member in members %}
+                        <option value="{{ member.user.id }}">
+                            {{ member.user.username }} {% if member.role != 'member' %} ({{ member.get_role_display }}){% endif %}
+                        </option>
+                        {% endfor %}
+                    </select>
+                </div>
+                
+                <div class="confirmation-group">
+                    <input type="checkbox" id="confirm-transfer" name="confirm_transfer" required>
+                    <label for="confirm-transfer">I understand that I will no longer be the owner of this server</label>
+                </div>
+                
+                <div class="form-actions">
+                    <a href="{% url 'server_channels:server_detail' server.id %}" class="btn-secondary">Cancel</a>
+                    <button type="submit" class="btn-danger">Transfer Ownership</button>
+                </div>
+            </form>
+        {% else %}
+            <div class="empty-state">
+                <p>There are no other members in this server to transfer ownership to.</p>
+                <p>You need to invite members first before you can transfer ownership.</p>
+                <div class="form-actions single">
+                    <a href="{% url 'server_channels:send_invitation' server.id %}" class="btn-primary">Invite Members</a>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+    .form-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        background-color: #36393f;
+        padding: 20px;
+    }
+    
+    .form-card {
+        background-color: #2f3136;
+        border-radius: 5px;
+        padding: 30px;
+        width: 100%;
+        max-width: 550px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+    
+    .form-card h2 {
+        margin-top: 0;
+        margin-bottom: 20px;
+        color: #fff;
+        text-align: center;
+    }
+    
+    .warning {
+        display: flex;
+        align-items: center;
+        background-color: rgba(240, 71, 71, 0.1);
+        padding: 15px;
+        border-radius: 5px;
+        margin-bottom: 20px;
+    }
+    
+    .warning i {
+        color: #f04747;
+        font-size: 24px;
+        margin-right: 15px;
+    }
+    
+    .warning p {
+        color: #f04747;
+        font-weight: bold;
+        margin: 0;
+    }
+    
+    .info-text {
+        color: #dcddde;
+        margin-bottom: 15px;
+    }
+    
+    .permissions-list {
+        color: #dcddde;
+        margin-bottom: 25px;
+        padding-left: 20px;
+    }
+    
+    .permissions-list li {
+        margin-bottom: 5px;
+    }
+    
+    .form-group {
+        margin-bottom: 20px;
+    }
+    
+    label {
+        display: block;
+        margin-bottom: 8px;
+        color: #b9bbbe;
+        font-weight: 500;
+    }
+    
+    .form-control {
+        width: 100%;
+        padding: 10px;
+        background-color: #40444b;
+        border: 1px solid #202225;
+        border-radius: 3px;
+        color: #dcddde;
+        font-size: 16px;
+    }
+    
+    .form-control:focus {
+        outline: none;
+        border-color: #7289da;
+    }
+    
+    .confirmation-group {
+        display: flex;
+        align-items: center;
+        margin-bottom: 25px;
+        padding: 15px;
+        background-color: rgba(0, 0, 0, 0.1);
+        border-radius: 5px;
+    }
+    
+    .confirmation-group input[type="checkbox"] {
+        margin-right: 10px;
+    }
+    
+    .confirmation-group label {
+        margin: 0;
+        color: #dcddde;
+    }
+    
+    .form-actions {
+        display: flex;
+        justify-content: space-between;
+    }
+    
+    .form-actions.single {
+        justify-content: center;
+    }
+    
+    .btn-secondary {
+        padding: 10px 20px;
+        background-color: #4f545c;
+        color: white;
+        border: none;
+        border-radius: 3px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+        text-align: center;
+    }
+    
+    .btn-secondary:hover {
+        background-color: #5d6269;
+    }
+    
+    .btn-primary {
+        padding: 10px 20px;
+        background-color: #7289da;
+        color: white;
+        border: none;
+        border-radius: 3px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+        text-align: center;
+    }
+    
+    .btn-primary:hover {
+        background-color: #677bc4;
+    }
+    
+    .btn-danger {
+        padding: 10px 20px;
+        background-color: #f04747;
+        color: white;
+        border: none;
+        border-radius: 3px;
+        cursor: pointer;
+    }
+    
+    .btn-danger:hover {
+        background-color: #d84040;
+    }
+    
+    .empty-state {
+        text-align: center;
+        color: #dcddde;
+        margin: 20px 0;
+    }
+</style>
+{% endblock %} 

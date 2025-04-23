@@ -1,0 +1,179 @@
+{% extends "base.html" %}
+
+{% block title %}Browse Servers - Discord Clone{% endblock %}
+
+{% block content %}
+<div class="server-list-container">
+    <div class="server-list-header">
+        <h1>Browse Servers</h1>
+        <a href="{% url 'server_channels:create_server' %}" class="btn btn-primary">
+            <i class="fas fa-plus"></i> Create Server
+        </a>
+    </div>
+
+    <div class="server-list">
+        {% if servers %}
+            <div class="server-grid">
+                {% for server in servers %}
+                <div class="server-card">
+                    <a href="{% url 'server_channels:server_detail' server.id %}" class="server-card-link">
+                        <div class="server-card-icon">
+                            {% if server.icon %}
+                                <img src="{{ server.icon.url }}" alt="{{ server.name }}" class="server-icon">
+                            {% else %}
+                                <div class="server-icon-placeholder">{{ server.name|first|upper }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="server-card-info">
+                            <h3>{{ server.name }}</h3>
+                            {% if server.description %}
+                                <p class="server-description">{{ server.description|truncatechars:100 }}</p>
+                            {% endif %}
+                            <p class="server-members">
+                                <i class="fas fa-users"></i> {{ server.members.count }} members
+                            </p>
+                        </div>
+                    </a>
+                    
+                    {% if server.owner == request.user %}
+                    <div class="server-actions">
+                        <div class="dropdown">
+                            <button class="btn-icon dropdown-toggle">
+                                <i class="fas fa-ellipsis-v"></i>
+                            </button>
+                            <div class="dropdown-menu">
+                                <a href="{% url 'server_channels:edit_server' server.id %}" class="dropdown-item">
+                                    <i class="fas fa-edit"></i> Edit Server
+                                </a>
+                                <a href="{% url 'server_channels:delete_server' server.id %}" class="dropdown-item text-danger">
+                                    <i class="fas fa-trash"></i> Delete Server
+                                </a>
+                            </div>
+                        </div>
+                    </div>
+                    {% endif %}
+                </div>
+                {% endfor %}
+            </div>
+        {% else %}
+            <div class="empty-servers">
+                <div class="empty-message">
+                    <i class="fas fa-server empty-icon"></i>
+                    <h2>No servers found</h2>
+                    <p>You aren't a member of any servers yet. Create your first server or join an existing one!</p>
+                    <div class="empty-actions">
+                        <a href="{% url 'server_channels:create_server' %}" class="btn btn-primary">
+                            <i class="fas fa-plus"></i> Create a Server
+                        </a>
+                    </div>
+                </div>
+            </div>
+        {% endif %}
+    </div>
+</div>
+
+<style>
+.server-card {
+    position: relative;
+}
+
+.server-actions {
+    position: absolute;
+    top: 10px;
+    right: 10px;
+    z-index: 10;
+}
+
+.dropdown {
+    position: relative;
+}
+
+.dropdown-toggle {
+    background: rgba(30, 33, 36, 0.7);
+    border: none;
+    color: #fff;
+    cursor: pointer;
+    padding: 6px 8px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.dropdown-toggle:hover {
+    background: rgba(30, 33, 36, 0.9);
+}
+
+.dropdown-menu {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    background: #18191c;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    min-width: 180px;
+    z-index: 1000;
+    display: none;
+}
+
+.dropdown-menu.show {
+    display: block;
+}
+
+.dropdown-item {
+    padding: 10px 15px;
+    color: #dcddde;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dropdown-item:hover {
+    background: #4f535c;
+    color: #fff;
+}
+
+.text-danger {
+    color: #f04747;
+}
+
+.text-danger:hover {
+    background: #f04747;
+    color: #fff;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Toggle dropdown menu
+    const dropdownToggles = document.querySelectorAll('.dropdown-toggle');
+    
+    dropdownToggles.forEach(toggle => {
+        toggle.addEventListener('click', function(e) {
+            e.preventDefault();
+            e.stopPropagation();
+            
+            // Close all other dropdowns
+            document.querySelectorAll('.dropdown-menu').forEach(menu => {
+                if (menu !== this.nextElementSibling) {
+                    menu.classList.remove('show');
+                }
+            });
+            
+            // Toggle this dropdown
+            this.nextElementSibling.classList.toggle('show');
+        });
+    });
+    
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', function(event) {
+        if (!event.target.closest('.dropdown')) {
+            document.querySelectorAll('.dropdown-menu').forEach(menu => {
+                menu.classList.remove('show');
+            });
+        }
+    });
+});
+</script>
+{% endblock %} 

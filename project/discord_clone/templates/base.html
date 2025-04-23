@@ -1,0 +1,221 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>{% block title %}CommuneX{% endblock %}</title>
+    {% load static %}
+    <link rel="stylesheet" href="{% static 'css/style.css' %}">
+    <!-- Add Font Awesome for icons -->
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/5.15.4/css/all.min.css">
+    
+    <style>
+        /* Notification badge */
+        .badge-notification {
+            background-color: #f04747;
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+            height: 18px;
+            min-width: 18px;
+            border-radius: 9px;
+            padding: 0 4px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            margin-left: 5px;
+            transform: translateY(-2px);
+        }
+
+        /* Main content area */
+        .content-wrapper {
+            padding: 0;
+            flex: 1;
+            overflow: hidden;
+        }
+
+        /* Make the navbar fixed at the top */
+        .navbar {
+            background-color: #2f3136;
+            border-bottom: 1px solid #202225;
+            padding: 10px 15px;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            height: 60px;
+            position: sticky;
+            top: 0;
+            z-index: 1000;
+        }
+    </style>
+    
+    <!-- Simple dropdown script that will work across all browsers -->
+    <script>
+        document.addEventListener('DOMContentLoaded', function() {
+            // Fix avatars to show only first letter
+            const avatarElements = document.querySelectorAll('.user-avatar:not(img), .member-avatar:not(img), .avatar-placeholder:not(img)');
+            avatarElements.forEach(function(element) {
+                const text = element.textContent.trim();
+                if (text.length > 0) {
+                    element.textContent = text.charAt(0).toUpperCase();
+                }
+            });
+
+            // Remove all previous event handlers to avoid conflicts
+            console.log('Starting simple dropdown implementation');
+            
+            // Create global variable for tracking dropdown state
+            window.dropdownVisible = false;
+            
+            // Wait for document to be fully loaded
+            setTimeout(function() {
+                setupUserMenu();
+            }, 100);
+        });
+        
+        function setupUserMenu() {
+            // Get references to dropdown elements
+            var userMenuButton = document.getElementById('userMenuButton');
+            var userDropdown = document.getElementById('userDropdown');
+            
+            console.log('Setting up user menu:', userMenuButton, userDropdown);
+            
+            if (!userMenuButton || !userDropdown) {
+                console.log('Could not find dropdown elements');
+                return;
+            }
+            
+            // Make sure dropdown starts hidden
+            userDropdown.style.display = 'none';
+            
+            // Setup click handler for user menu button
+            userMenuButton.addEventListener('click', function(e) {
+                e.preventDefault();
+                e.stopPropagation();
+                console.log('User menu clicked');
+                
+                // Toggle dropdown visibility
+                if (window.dropdownVisible) {
+                    userDropdown.style.display = 'none';
+                    window.dropdownVisible = false;
+                } else {
+                    userDropdown.style.display = 'block';
+                    window.dropdownVisible = true;
+                }
+                
+                return false;
+            });
+            
+            // Close dropdown when clicking anywhere else on the page
+            document.addEventListener('click', function() {
+                if (window.dropdownVisible) {
+                    userDropdown.style.display = 'none';
+                    window.dropdownVisible = false;
+                }
+            });
+            
+            // Prevent dropdown from closing when clicking inside it
+            userDropdown.addEventListener('click', function(e) {
+                e.stopPropagation();
+            });
+            
+            console.log('User menu setup complete');
+        }
+    </script>
+</head>
+<body>
+    <div class="app-container">
+        <nav class="main-nav">
+            <div class="nav-brand">
+                <a href="{% url 'core:home' %}"><i class="fas fa-users-cog"></i> CommuneX</a>
+            </div>
+            {% if user.is_authenticated %}
+            <div class="nav-links">
+                <a href="{% url 'core:home' %}"><i class="fas fa-home"></i> Home</a>
+                <a href="{% url 'server_channels:server_list' %}"><i class="fas fa-server"></i> Browse Servers</a>
+                <a href="{% url 'core:my_friends' %}">
+                    <i class="fas fa-user-friends"></i> Friends
+                    {% if pending_friend_requests > 0 %}
+                    <span class="badge-notification">{{ pending_friend_requests }}</span>
+                    {% endif %}
+                </a>
+                <a href="{% url 'core:my_invitations' %}">
+                    <i class="fas fa-envelope"></i> Invitations
+                    {% if pending_server_invites > 0 %}
+                    <span class="badge-notification">{{ pending_server_invites }}</span>
+                    {% endif %}
+                </a>
+                <a href="{% url 'chat:direct_message_list' %}">
+                    <i class="fas fa-comment-alt"></i> Messages
+                    {% if unread_dm_count > 0 %}
+                    <span class="badge-notification">{{ unread_dm_count }}</span>
+                    {% endif %}
+                </a>
+            </div>
+            
+            <!-- Simplified user menu -->
+            <div class="nav-user">
+                <button id="userMenuButton" class="user-menu-button">
+                    {% if user.profile.avatar %}
+                        <img src="{{ user.profile.avatar.url }}" alt="{{ user.username }}" class="user-avatar">
+                    {% else %}
+                        <img src="{% static 'images/default-avatar.svg' %}" alt="{{ user.username }}" class="user-avatar">
+                    {% endif %}
+                    <span class="user-username">{{ user.username }}</span>
+                    <i class="fas fa-caret-down"></i>
+                </button>
+                
+                <!-- Simple dropdown menu -->
+                <div id="userDropdown" class="user-dropdown">
+                    <a href="{% url 'users:profile' %}"><i class="fas fa-user"></i> Profile</a>
+                    <a href="{% url 'users:edit_profile' %}"><i class="fas fa-cog"></i> Settings</a>
+                    <a href="{% url 'users:logout' %}"><i class="fas fa-sign-out-alt"></i> Logout</a>
+                </div>
+            </div>
+            {% else %}
+            <!-- Remove the nav-links div with login and register buttons -->
+            {% endif %}
+        </nav>
+
+        {% if messages %}
+        <div class="messages django-messages">
+            {% for message in messages %}
+            <div class="alert alert-{{ message.tags }}">
+                {{ message }}
+            </div>
+            {% endfor %}
+        </div>
+        {% endif %}
+
+        <main class="main-content">
+            {% block content %}{% endblock %}
+        </main>
+        {% block auth_content %}{% endblock %}
+    </div>
+
+    <script>
+        // Add CSRF token to all AJAX requests
+        function getCookie(name) {
+            let cookieValue = null;
+            if (document.cookie && document.cookie !== '') {
+                const cookies = document.cookie.split(';');
+                for (let i = 0; i < cookies.length; i++) {
+                    const cookie = cookies[i].trim();
+                    if (cookie.substring(0, name.length + 1) === (name + '=')) {
+                        cookieValue = decodeURIComponent(cookie.substring(name.length + 1));
+                        break;
+                    }
+                }
+            }
+            return cookieValue;
+        }
+        const csrftoken = getCookie('csrftoken');
+        
+        // In case DOM is already loaded, make sure dropdown is initialized
+        if (document.readyState === 'complete' || document.readyState === 'interactive') {
+            console.log('Document already loaded, initializing dropdown now');
+            setupUserMenu();
+        }
+    </script>
+</body>
+</html> 

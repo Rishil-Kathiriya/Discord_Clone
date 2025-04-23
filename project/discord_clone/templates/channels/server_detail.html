@@ -1,0 +1,254 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}{{ server.name }} - Discord Clone{% endblock %}
+
+{% block content %}
+<div class="server-container">
+    <!-- Channels Sidebar -->
+    <div class="channels-sidebar">
+        <div class="server-header">
+            <h2>{{ server.name }}</h2>
+            
+            <!-- Server icon in the middle column -->
+            {% if server.icon %}
+                <img src="{{ server.icon.url }}" alt="{{ server.name }}" class="server-icon">
+            {% else %}
+                <div class="server-icon-placeholder">{{ server.name|first|upper }}</div>
+            {% endif %}
+            
+            <!-- Actions in the third column -->
+            {% if request.user == server.owner %}
+            <div class="server-actions">
+                <div class="dropdown">
+                    <button class="btn-icon dropdown-toggle">
+                        <i class="fas fa-ellipsis-v"></i>
+                    </button>
+                    <div class="dropdown-menu">
+                        <a href="{% url 'server_channels:edit_server' server.id %}" class="dropdown-item">
+                            <i class="fas fa-edit"></i> Edit Server
+                        </a>
+                        <a href="{% url 'server_channels:send_invitation' server.id %}" class="dropdown-item">
+                            <i class="fas fa-user-plus"></i> Invite Users
+                        </a>
+                        <a href="{% url 'server_channels:transfer_ownership' server.id %}" class="dropdown-item">
+                            <i class="fas fa-exchange-alt"></i> Transfer Ownership
+                        </a>
+                        <a href="{% url 'server_channels:delete_server' server.id %}" class="dropdown-item text-danger">
+                            <i class="fas fa-trash"></i> Delete Server
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <div class="channels-list">
+            <div class="channels-header">
+                <h3>Text Channels</h3>
+                {% if request.user == server.owner or user_is_admin %}
+                <a href="{% url 'server_channels:create_channel' server.id %}" class="btn btn-primary btn-sm" onclick="console.log('Create channel clicked')">
+                    <i class="fas fa-plus"></i> Create
+                </a>
+                {% endif %}
+            </div>
+            
+            {% if channels %}
+                {% for channel in channels %}
+                <a href="{% url 'server_channels:channel_detail' server.id channel.id %}" class="channel-item">
+                    <i class="fas fa-hashtag"></i>
+                    <span>{{ channel.name }}</span>
+                </a>
+                {% endfor %}
+            {% else %}
+                <div class="no-channels">
+                    <p>No channels yet</p>
+                    {% if request.user == server.owner or user_is_admin %}
+                        <p>Click the '+' button above to create your first channel</p>
+                    {% else %}
+                        <p>Only server owners, admins, and moderators can create channels</p>
+                    {% endif %}
+                </div>
+            {% endif %}
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="server-main">
+        <div class="server-content">
+            <div class="welcome-message">
+                <h1>Welcome to {{ server.name }}!</h1>
+                {% if server.description %}
+                    <p>{{ server.description }}</p>
+                {% else %}
+                    <p>This is the beginning of your server.</p>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+
+    <!-- Members Sidebar -->
+    <div class="members-sidebar">
+        <div class="members-header">
+            <h3>Online - {{ online_members_count }}</h3>
+        </div>
+        
+        <div class="members-list">
+            {% for member in members %}
+            <div class="member-item">
+                {% if member.user.profile.avatar %}
+                    <img src="{{ member.user.profile.avatar.url }}" alt="{{ member.user.username }}" class="member-avatar">
+                {% else %}
+                    <img src="{% static 'images/default-avatar.svg' %}" alt="{{ member.user.username }}" class="member-avatar">
+                {% endif %}
+                <div class="member-info">
+                    <span class="member-name">{{ member.user.username }}</span>
+                    <span class="member-status {% if member.user.profile.online %}online{% else %}offline{% endif %}">
+                        {% if member.user.profile.online %}Online{% else %}Offline{% endif %}
+                    </span>
+                </div>
+            </div>
+            {% empty %}
+            <div class="no-members">
+                <p>No members yet</p>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<style>
+/* Server Action Dropdown */
+.server-header {
+    position: relative;
+    display: grid;
+    grid-template-columns: auto 1fr auto;
+    align-items: center;
+    padding: 15px;
+    border-bottom: 1px solid #42464D;
+    gap: 15px;
+}
+
+.server-header h2 {
+    grid-column: 1;
+    margin: 0;
+    font-size: 1.2rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.server-header .server-icon,
+.server-header .server-icon-placeholder {
+    grid-column: 2;
+    width: 40px;
+    height: 40px;
+    border-radius: 8px;
+    object-fit: cover;
+    justify-self: start;
+}
+
+.server-icon-placeholder {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    background-color: #7289da;
+    color: white;
+    font-weight: bold;
+    font-size: 18px;
+}
+
+.server-actions {
+    grid-column: 3;
+    justify-self: end;
+    position: static;
+    transform: none;
+}
+
+.dropdown {
+    position: relative;
+}
+
+.dropdown-toggle {
+    background: transparent;
+    border: none;
+    color: #b9bbbe;
+    cursor: pointer;
+    padding: 8px;
+}
+
+.dropdown-toggle:hover {
+    color: #fff;
+}
+
+.dropdown-menu {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    background: #18191c;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    min-width: 180px;
+    z-index: 1000;
+    display: none;
+}
+
+.dropdown-menu.show {
+    display: block;
+}
+
+.dropdown-item {
+    padding: 10px 15px;
+    color: #dcddde;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.dropdown-item:hover {
+    background: #4f535c;
+    color: #fff;
+}
+
+.text-danger {
+    color: #f04747;
+}
+
+.text-danger:hover {
+    background: #f04747;
+    color: #fff;
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Toggle dropdown menu
+    const dropdownToggle = document.querySelector('.dropdown-toggle');
+    if (dropdownToggle) {
+        dropdownToggle.addEventListener('click', function() {
+            document.querySelector('.dropdown-menu').classList.toggle('show');
+        });
+        
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.dropdown')) {
+                const dropdownMenu = document.querySelector('.dropdown-menu');
+                if (dropdownMenu.classList.contains('show')) {
+                    dropdownMenu.classList.remove('show');
+                }
+            }
+        });
+    }
+
+    // Add click event listeners to all create channel buttons
+    const createChannelButtons = document.querySelectorAll('a[href*="create_channel"]');
+    createChannelButtons.forEach(button => {
+        button.addEventListener('click', function(e) {
+            console.log('Create channel button clicked');
+            // The link will handle the navigation
+        });
+    });
+});
+</script>
+{% endblock %} 

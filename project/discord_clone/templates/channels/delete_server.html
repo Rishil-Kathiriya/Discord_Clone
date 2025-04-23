@@ -1,0 +1,103 @@
+{% extends "base.html" %}
+
+{% block title %}Delete Server - Discord Clone{% endblock %}
+
+{% block content %}
+<div class="delete-container">
+    <div class="delete-card">
+        <h2>Delete Server</h2>
+        <div class="warning-text">
+            <p>Are you sure you want to delete <strong>{{ server.name }}</strong>?</p>
+            <p class="danger-text">This action cannot be undone. All channels and messages will be permanently deleted.</p>
+        </div>
+        
+        <form method="post">
+            {% csrf_token %}
+            <div class="form-actions">
+                <a href="{% url 'server_channels:server_detail' server.id %}" class="btn-cancel">Cancel</a>
+                <button type="submit" class="btn-delete">Delete Server</button>
+            </div>
+        </form>
+    </div>
+</div>
+
+<style>
+    .delete-container {
+        display: flex;
+        justify-content: center;
+        align-items: center;
+        min-height: 100vh;
+        background-color: #36393f;
+    }
+    
+    .delete-card {
+        background-color: #2f3136;
+        border-radius: 5px;
+        padding: 30px;
+        width: 100%;
+        max-width: 500px;
+        box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    }
+    
+    .delete-card h2 {
+        margin-top: 0;
+        margin-bottom: 20px;
+        color: #fff;
+        text-align: center;
+    }
+    
+    .warning-text {
+        margin-bottom: 20px;
+        padding: 15px;
+        background-color: #36393f;
+        border-radius: 5px;
+    }
+    
+    .warning-text p {
+        margin: 0 0 10px 0;
+        color: #dcddde;
+    }
+    
+    .danger-text {
+        color: #f04747;
+        font-weight: bold;
+    }
+    
+    .form-actions {
+        display: flex;
+        justify-content: space-between;
+        margin-top: 20px;
+    }
+    
+    .btn-cancel {
+        padding: 8px 16px;
+        background-color: #4f545c;
+        color: white;
+        border: none;
+        border-radius: 3px;
+        cursor: pointer;
+        text-decoration: none;
+        display: inline-block;
+        text-align: center;
+        transition: background-color 0.2s;
+    }
+    
+    .btn-cancel:hover {
+        background-color: #5d6269;
+    }
+    
+    .btn-delete {
+        padding: 8px 16px;
+        background-color: #f04747;
+        color: white;
+        border: none;
+        border-radius: 3px;
+        cursor: pointer;
+        transition: background-color 0.2s;
+    }
+    
+    .btn-delete:hover {
+        background-color: #d84141;
+    }
+</style>
+{% endblock %} 

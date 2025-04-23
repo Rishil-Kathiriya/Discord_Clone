@@ -1,0 +1,1602 @@
+{% extends "base.html" %}
+{% load static %}
+{% load message_filters %}
+
+{% block title %}{{ channel.name }} - {{ server.name }} - Discord Clone{% endblock %}
+
+{% block content %}
+<div class="server-container">
+    <!-- Channels Sidebar -->
+    <div class="channels-sidebar">
+        <div class="server-header">
+            <h2>{{ server.name }}</h2>
+            <!-- Server icon in the middle column -->
+            {% if server.icon %}
+                <img src="{{ server.icon.url }}" alt="{{ server.name }}" class="server-icon">
+            {% else %}
+                <div class="server-icon-placeholder">{{ server.name|first|upper }}</div>
+            {% endif %}
+            <!-- Server actions dropdown -->
+            {% if request.user == server.owner %}
+            <div class="server-actions">
+                <div class="dropdown">
+                    <button class="btn-icon dropdown-toggle">
+                        <i class="fas fa-ellipsis-v"></i>
+                    </button>
+                    <div class="dropdown-menu">
+                        <a href="{% url 'server_channels:edit_server' server.id %}" class="dropdown-item">
+                            <i class="fas fa-edit"></i> Edit Server
+                        </a>
+                        <a href="{% url 'server_channels:send_invitation' server.id %}" class="dropdown-item">
+                            <i class="fas fa-user-plus"></i> Invite Users
+                        </a>
+                        <a href="{% url 'server_channels:transfer_ownership' server.id %}" class="dropdown-item">
+                            <i class="fas fa-exchange-alt"></i> Transfer Ownership
+                        </a>
+                        <a href="{% url 'server_channels:delete_server' server.id %}" class="dropdown-item text-danger">
+                            <i class="fas fa-trash"></i> Delete Server
+                        </a>
+                    </div>
+                </div>
+            </div>
+            {% else %}
+            <!-- Empty div for grid layout consistency when not server owner -->
+            <div></div>
+            {% endif %}
+        </div>
+
+        <div class="channels-list">
+            <div class="channels-header">
+                <h3>TEXT CHANNELS</h3>
+                {% if request.user == server.owner or user_is_admin %}
+                <a href="{% url 'server_channels:create_channel' server.id %}" class="btn-icon">
+                    <i class="fas fa-plus"></i>
+                </a>
+                {% endif %}
+            </div>
+            
+            {% for channel_item in server.channels.all %}
+            <a href="{% url 'server_channels:channel_detail' server.id channel_item.id %}" class="channel-item {% if channel_item.id == channel.id %}active{% endif %}">
+                <i class="fas fa-hashtag"></i>
+                <span>{{ channel_item.name }}</span>
+            </a>
+            {% endfor %}
+        </div>
+    </div>
+
+    <!-- Main Content Area -->
+    <div class="server-main">
+        <!-- Channel Header -->
+        <div class="channel-header">
+            <div class="channel-info">
+                <i class="fas fa-hashtag"></i>
+                <h2>{{ channel.name }}</h2>
+            </div>
+            <div class="channel-actions">
+                <span class="channel-description">{{ channel.description }}</span>
+                
+                {% if request.user == server.owner or user_is_admin %}
+                <div class="channel-dropdown">
+                    <button class="btn-icon channel-dropdown-toggle">
+                        <i class="fas fa-cog"></i>
+                    </button>
+                    <div class="channel-dropdown-menu">
+                        <a href="{% url 'server_channels:delete_channel' server.id channel.id %}" class="dropdown-item text-danger">
+                            <i class="fas fa-trash"></i> Delete Channel
+                        </a>
+                    </div>
+                </div>
+                {% endif %}
+            </div>
+        </div>
+
+        <!-- Messages Container -->
+        <div class="messages-container">
+            <!-- Message List -->
+            {% if channel_messages %}
+            <div class="messages-list">
+                {% for message in channel_messages %}
+                <div class="message-item" id="message-{{ message.id }}">
+                    <div class="message-avatar">
+                        {% if message.user.profile.avatar %}
+                            <img src="{{ message.user.profile.avatar.url }}" alt="{{ message.user.username }}">
+                        {% else %}
+                            <img src="{% static 'images/default-avatar.svg' %}" alt="{{ message.user.username }}">
+                        {% endif %}
+                    </div>
+                    <div class="message-content">
+                        <div class="message-header">
+                            <span class="message-author">
+                                <a href="{% url 'users:view_user_profile' message.user.id %}" class="username-link">{{ message.user.username }}</a>
+                            </span>
+                            <span class="message-timestamp">{{ message.created_at|date:"M d, g:i A" }}</span>
+                            {% if message.user == request.user %}
+                            <div class="message-actions-dropdown">
+                                <button class="btn-icon message-actions-toggle">
+                                    <i class="fas fa-ellipsis-v"></i>
+                                </button>
+                                <div class="dropdown-menu">
+                                    <button class="dropdown-item edit-message-btn" data-message-id="{{ message.id }}" data-message-content="{{ message.content }}">
+                                        <i class="fas fa-edit"></i> Edit
+                                    </button>
+                                    <button class="dropdown-item delete-message-btn" data-message-id="{{ message.id }}">
+                                        <i class="fas fa-trash"></i> Delete
+                                    </button>
+                                </div>
+                            </div>
+                            {% endif %}
+                        </div>
+                        <div class="message-text" id="message-text-{{ message.id }}">{{ message.content|format_message }}</div>
+                        
+                        <!-- Edit form (hidden by default) -->
+                        <div class="message-edit-form" id="edit-form-{{ message.id }}" style="display: none;">
+                            <form method="post" action="{% url 'server_channels:edit_message' server.id channel.id message.id %}">
+                                {% csrf_token %}
+                                <textarea name="content" class="edit-textarea">{{ message.content }}</textarea>
+                                <div class="edit-actions">
+                                    <span class="edit-hint">Press Enter to save, Esc to cancel</span>
+                                    <div>
+                                        <button type="button" class="btn-cancel cancel-edit" data-message-id="{{ message.id }}">Cancel</button>
+                                        <button type="submit" class="btn-save">Save</button>
+                                    </div>
+                                </div>
+                            </form>
+                        </div>
+                        
+                        <!-- Reactions -->
+                        <div class="message-reactions">
+                            {% for reaction in message.reactions.all %}
+                            <div class="reaction-badge {% if request.user in reaction.users.all %}user-reacted{% endif %}" 
+                                 data-message-id="{{ message.id }}" 
+                                 data-emoji="{{ reaction.emoji }}">
+                                <span class="reaction-emoji">{{ reaction.emoji }}</span>
+                                <span class="reaction-count">{{ reaction.users.count }}</span>
+                            </div>
+                            {% endfor %}
+                            <button class="add-reaction-btn" data-message-id="{{ message.id }}">
+                                <i class="far fa-smile"></i>
+                            </button>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+            {% else %}
+            <div class="no-messages">
+                <div class="welcome-channel">
+                    <div class="channel-icon">
+                        <i class="fas fa-hashtag"></i>
+                    </div>
+                    <h1>Welcome to #{{ channel.name }}!</h1>
+                    <p>This is the start of the #{{ channel.name }} channel.</p>
+                    {% if channel.description %}
+                    <div class="channel-about">
+                        <h3>About #{{ channel.name }}</h3>
+                        <p>{{ channel.description }}</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+            {% endif %}
+        </div>
+
+        <!-- Enhanced Message Form -->
+        <div class="message-form">
+            <form method="post" id="messageForm">
+                {% csrf_token %}
+                <div class="formatting-toolbar">
+                    <button type="button" class="format-btn" data-format="bold" title="Bold">
+                        <i class="fas fa-bold"></i>
+                    </button>
+                    <button type="button" class="format-btn" data-format="italic" title="Italic">
+                        <i class="fas fa-italic"></i>
+                    </button>
+                    <button type="button" class="format-btn" data-format="bullet" title="Bullet List">
+                        <i class="fas fa-list-ul"></i>
+                    </button>
+                </div>
+                <div class="message-input-container">
+                    <textarea name="content" id="messageContent" class="message-textarea" placeholder="Message #{{ channel.name }}..." required></textarea>
+                    <div class="message-actions">
+                        <span class="message-hint">Press Shift+Enter for a new line</span>
+                        <button type="submit" class="btn-send">
+                            <i class="fas fa-paper-plane"></i>
+                        </button>
+                    </div>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Members Sidebar -->
+    <div class="members-sidebar">
+        <div class="members-header">
+            <h3>ONLINE - {{ online_members_count }}</h3>
+        </div>
+        
+        <div class="members-list">
+            {% for member in server.members.all %}
+            <div class="member-item">
+                {% if member.profile.avatar %}
+                    <img src="{{ member.profile.avatar.url }}" alt="{{ member.username }}" class="member-avatar">
+                {% else %}
+                    <img src="{% static 'images/default-avatar.svg' %}" alt="{{ member.username }}" class="member-avatar">
+                {% endif %}
+                <div class="member-info">
+                    <a href="{% url 'users:view_user_profile' member.id %}" class="member-name username-link">{{ member.username }}</a>
+                    <span class="member-status {% if member.profile.online %}online{% else %}offline{% endif %}">
+                        {% if member.profile.online %}Online{% else %}Offline{% endif %}
+                    </span>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+</div>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Initialize WebSocket connection
+    const channelId = "{{ channel.id }}";
+    const protocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:';
+    let chatSocket;
+    let reconnectAttempts = 0;
+    const maxReconnectAttempts = 5;
+    
+    const messagesList = document.querySelector('.messages-list') || document.createElement('div');
+    const messagesContainer = document.querySelector('.messages-container');
+    
+    if (!document.querySelector('.messages-list')) {
+        messagesList.classList.add('messages-list');
+        messagesContainer.innerHTML = '';
+        messagesContainer.appendChild(messagesList);
+    }
+    
+    function connectWebSocket() {
+        try {
+            chatSocket = new WebSocket(
+                protocol + '//' + window.location.host + '/ws/chat/channel/' + channelId + '/'
+            );
+            
+            // Handle messages received from WebSocket
+            chatSocket.onmessage = function(e) {
+                const data = JSON.parse(e.data);
+                console.log("Received WebSocket message:", data);
+                
+                // Skip connection confirmation messages
+                if (data.type === 'connection_established') {
+                    console.log("Connection confirmed:", data.message);
+                    return;
+                }
+                
+                // Skip error messages
+                if (data.type === 'error') {
+                    console.error("WebSocket error:", data.message);
+                    return;
+                }
+                
+                // Ensure we have the required fields for a chat message
+                if (!data.message || !data.sender_id || !data.message_id) {
+                    console.error("Received incomplete message data:", data);
+                    return;
+                }
+                
+                // Debug: Log raw message with special characters visible
+                console.log("Raw message content:", JSON.stringify(data.message));
+                console.log("Message content length:", data.message.length);
+                console.log("Message content newlines:", (data.message.match(/\n/g) || []).length);
+                
+                const isCurrentUser = parseInt(data.sender_id) === parseInt("{{ request.user.id }}");
+                
+                // Create message element
+                const messageItem = document.createElement('div');
+                messageItem.className = 'message-item';
+                messageItem.id = 'message-' + data.message_id;
+                
+                // Create avatar
+                const avatarDiv = document.createElement('div');
+                avatarDiv.className = 'message-avatar';
+                
+                const avatarImg = document.createElement('img');
+                if (isCurrentUser) {
+                    avatarImg.src = '{% if request.user.profile.avatar %}{{ request.user.profile.avatar.url }}{% else %}{% static "images/default-avatar.svg" %}{% endif %}';
+                } else {
+                    // For other users, we'll use the default avatar
+                    avatarImg.src = '{% static "images/default-avatar.svg" %}';
+                }
+                avatarImg.alt = data.sender_username;
+                avatarDiv.appendChild(avatarImg);
+                
+                // Create message content
+                const contentDiv = document.createElement('div');
+                contentDiv.className = 'message-content';
+                
+                // Message header
+                const headerDiv = document.createElement('div');
+                headerDiv.className = 'message-header';
+                
+                const authorSpan = document.createElement('span');
+                authorSpan.className = 'message-author';
+                
+                const usernameLink = document.createElement('a');
+                usernameLink.href = '/users/user/' + data.sender_id + '/';
+                usernameLink.className = 'username-link';
+                usernameLink.textContent = data.sender_username;
+                authorSpan.appendChild(usernameLink);
+                
+                const timestampSpan = document.createElement('span');
+                timestampSpan.className = 'message-timestamp';
+                
+                // Format timestamp
+                const timestamp = new Date(data.timestamp);
+                const formattedTime = timestamp.toLocaleString('en-US', { 
+                    month: 'short', 
+                    day: 'numeric',
+                    hour: 'numeric',
+                    minute: '2-digit',
+                    hour12: true
+                });
+                timestampSpan.textContent = formattedTime;
+                
+                headerDiv.appendChild(authorSpan);
+                headerDiv.appendChild(timestampSpan);
+                
+                // Message actions for current user
+                if (isCurrentUser) {
+                    const actionsDropdown = document.createElement('div');
+                    actionsDropdown.className = 'message-actions-dropdown';
+                    
+                    const actionsToggle = document.createElement('button');
+                    actionsToggle.className = 'btn-icon message-actions-toggle';
+                    
+                    const icon = document.createElement('i');
+                    icon.className = 'fas fa-ellipsis-v';
+                    actionsToggle.appendChild(icon);
+                    
+                    const dropdownMenu = document.createElement('div');
+                    dropdownMenu.className = 'dropdown-menu';
+                    
+                    // Edit button
+                    const editButton = document.createElement('button');
+                    editButton.className = 'dropdown-item edit-message-btn';
+                    editButton.setAttribute('data-message-id', data.message_id);
+                    editButton.setAttribute('data-message-content', data.message);
+                    
+                    const editIcon = document.createElement('i');
+                    editIcon.className = 'fas fa-edit';
+                    editButton.appendChild(editIcon);
+                    editButton.appendChild(document.createTextNode(' Edit'));
+                    
+                    // Delete button
+                    const deleteButton = document.createElement('button');
+                    deleteButton.className = 'dropdown-item delete-message-btn';
+                    deleteButton.setAttribute('data-message-id', data.message_id);
+                    
+                    const deleteIcon = document.createElement('i');
+                    deleteIcon.className = 'fas fa-trash';
+                    deleteButton.appendChild(deleteIcon);
+                    deleteButton.appendChild(document.createTextNode(' Delete'));
+                    
+                    // Add buttons to dropdown menu
+                    dropdownMenu.appendChild(editButton);
+                    dropdownMenu.appendChild(deleteButton);
+                    
+                    // Add dropdown menu to actions dropdown
+                    actionsDropdown.appendChild(actionsToggle);
+                    actionsDropdown.appendChild(dropdownMenu);
+                    
+                    headerDiv.appendChild(actionsDropdown);
+                }
+                
+                // Message text
+                const textDiv = document.createElement('div');
+                textDiv.className = 'message-text';
+                textDiv.id = 'message-text-' + data.message_id;
+                
+                // Apply the same formatting as the format_message filter
+                // instead of just setting textContent
+                textDiv.innerHTML = formatMessageContent(data.message);
+                
+                // Add edit form (hidden by default)
+                const editFormDiv = document.createElement('div');
+                editFormDiv.className = 'message-edit-form';
+                editFormDiv.id = 'edit-form-' + data.message_id;
+                editFormDiv.style.display = 'none';
+                
+                const editForm = document.createElement('form');
+                editForm.method = 'post';
+                editForm.action = '/channels/server/' + "{{ server.id }}" + '/channel/' + channelId + '/messages/' + data.message_id + '/edit/';
+                
+                // CSRF token
+                const csrfInput = document.createElement('input');
+                csrfInput.type = 'hidden';
+                csrfInput.name = 'csrfmiddlewaretoken';
+                csrfInput.value = document.querySelector('[name=csrfmiddlewaretoken]').value;
+                editForm.appendChild(csrfInput);
+                
+                // Textarea
+                const textarea = document.createElement('textarea');
+                textarea.name = 'content';
+                textarea.className = 'edit-textarea';
+                textarea.textContent = data.message;
+                editForm.appendChild(textarea);
+                
+                // Edit actions
+                const editActions = document.createElement('div');
+                editActions.className = 'edit-actions';
+                
+                const editHint = document.createElement('span');
+                editHint.className = 'edit-hint';
+                editHint.textContent = 'Press Enter to save, Esc to cancel';
+                editActions.appendChild(editHint);
+                
+                const actionButtons = document.createElement('div');
+                
+                const cancelButton = document.createElement('button');
+                cancelButton.type = 'button';
+                cancelButton.className = 'btn-cancel cancel-edit';
+                cancelButton.setAttribute('data-message-id', data.message_id);
+                cancelButton.textContent = 'Cancel';
+                
+                const saveButton = document.createElement('button');
+                saveButton.type = 'submit';
+                saveButton.className = 'btn-save';
+                saveButton.textContent = 'Save';
+                
+                actionButtons.appendChild(cancelButton);
+                actionButtons.appendChild(saveButton);
+                
+                editActions.appendChild(actionButtons);
+                editForm.appendChild(editActions);
+                
+                editFormDiv.appendChild(editForm);
+                
+                // Add all elements to the message
+                contentDiv.appendChild(headerDiv);
+                contentDiv.appendChild(textDiv);
+                contentDiv.appendChild(editFormDiv);
+                
+                messageItem.appendChild(avatarDiv);
+                messageItem.appendChild(contentDiv);
+                
+                // Add message to the list
+                messagesList.appendChild(messageItem);
+                
+                // Add event listeners to the new message's action buttons
+                if (isCurrentUser) {
+                    const newToggle = messageItem.querySelector('.message-actions-toggle');
+                    if (newToggle) {
+                        newToggle.addEventListener('click', function(e) {
+                            e.preventDefault();
+                            // Close all other dropdowns
+                            document.querySelectorAll('.dropdown-menu').forEach(menu => {
+                                if (menu !== this.nextElementSibling) {
+                                    menu.classList.remove('show');
+                                }
+                            });
+                            // Toggle this dropdown
+                            this.nextElementSibling.classList.toggle('show');
+                        });
+                    }
+                    
+                    // Edit button event listener
+                    const editBtn = messageItem.querySelector('.edit-message-btn');
+                    if (editBtn) {
+                        editBtn.addEventListener('click', function() {
+                            const messageId = this.getAttribute('data-message-id');
+                            const messageText = document.getElementById(`message-text-${messageId}`);
+                            const editForm = document.getElementById(`edit-form-${messageId}`);
+                            
+                            // Hide message text and show edit form
+                            messageText.style.display = 'none';
+                            editForm.style.display = 'block';
+                            
+                            // Focus textarea and position cursor at end
+                            const textarea = editForm.querySelector('textarea');
+                            textarea.focus();
+                            textarea.selectionStart = textarea.value.length;
+                            
+                            // Handle keydown events on the edit textarea
+                            textarea.addEventListener('keydown', function(e) {
+                                if (e.key === 'Enter' && !e.shiftKey) {
+                                    // Submit form on Enter without shift
+                                    e.preventDefault();
+                                    this.closest('form').submit();
+                                } else if (e.key === 'Escape') {
+                                    // Cancel on Escape
+                                    e.preventDefault();
+                                    messageText.style.display = 'block';
+                                    editForm.style.display = 'none';
+                                }
+                            });
+                        });
+                    }
+                    
+                    // Delete button event listener
+                    const deleteBtn = messageItem.querySelector('.delete-message-btn');
+                    if (deleteBtn) {
+                        deleteBtn.addEventListener('click', function() {
+                            if (confirm('Are you sure you want to delete this message?')) {
+                                const messageId = this.getAttribute('data-message-id');
+                                const form = document.createElement('form');
+                                form.method = 'POST';
+                                form.action = `/channels/messages/${messageId}/delete/`;
+                                
+                                // Add CSRF token
+                                const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+                                const csrfInput = document.createElement('input');
+                                csrfInput.type = 'hidden';
+                                csrfInput.name = 'csrfmiddlewaretoken';
+                                csrfInput.value = csrfToken;
+                                form.appendChild(csrfInput);
+                                
+                                document.body.appendChild(form);
+                                form.submit();
+                            }
+                        });
+                    }
+                    
+                    // Cancel edit button event listener
+                    const cancelBtn = messageItem.querySelector('.cancel-edit');
+                    if (cancelBtn) {
+                        cancelBtn.addEventListener('click', function() {
+                            const messageId = this.getAttribute('data-message-id');
+                            const messageText = document.getElementById(`message-text-${messageId}`);
+                            const editForm = document.getElementById(`edit-form-${messageId}`);
+                            
+                            messageText.style.display = 'block';
+                            editForm.style.display = 'none';
+                        });
+                    }
+                }
+                
+                // Scroll to bottom
+                messagesContainer.scrollTop = messagesContainer.scrollHeight;
+            };
+            
+            // Handle WebSocket connection closure
+            chatSocket.onclose = function(e) {
+                console.error('Chat socket closed unexpectedly', e);
+                
+                // Only attempt reconnection if not manually closed and under max attempts
+                if (!e.wasClean && reconnectAttempts < maxReconnectAttempts) {
+                    reconnectAttempts++;
+                    console.log(`Attempting to reconnect (${reconnectAttempts}/${maxReconnectAttempts})...`);
+                    
+                    // Try to reconnect after a delay with increasing backoff
+                    setTimeout(function() {
+                        connectWebSocket();
+                    }, 1000 * reconnectAttempts);
+                } else if (reconnectAttempts >= maxReconnectAttempts) {
+                    console.error('Max reconnection attempts reached');
+                    // Show an error message instead of reloading
+                    const errorMessage = document.createElement('div');
+                    errorMessage.className = 'websocket-error';
+                    errorMessage.innerHTML = '<p>Connection lost. <button id="manual-reconnect">Try to reconnect</button> or <button id="manual-reload">reload the page</button>.</p>';
+                    
+                    // Insert at the top of messages container
+                    messagesContainer.prepend(errorMessage);
+                    
+                    document.getElementById('manual-reconnect').addEventListener('click', function() {
+                        errorMessage.remove();
+                        reconnectAttempts = 0;
+                        connectWebSocket();
+                    });
+                    
+                    document.getElementById('manual-reload').addEventListener('click', function() {
+                        window.location.reload();
+                    });
+                }
+            };
+            
+            chatSocket.onerror = function(err) {
+                console.error('WebSocket encountered an error:', err);
+            };
+            
+            // Reset reconnect counter when successfully connected
+            chatSocket.onopen = function() {
+                console.log('WebSocket connection established');
+                reconnectAttempts = 0;
+            };
+        } catch (err) {
+            console.error('Error creating WebSocket connection:', err);
+        }
+    }
+    
+    // Initialize connection
+    connectWebSocket();
+    
+    // Function to format message content similar to the Django format_message filter
+    function formatMessageContent(value) {
+        console.log("formatMessageContent input:", JSON.stringify(value));
+        
+        if (!value) return '';
+        
+        // Preserve whitespace in the value with CSS
+        // We'll ensure our message-text class has white-space: pre-wrap
+        
+        // Escape HTML to prevent XSS
+        let text = value.replace(/&/g, '&amp;')
+                         .replace(/</g, '&lt;')
+                         .replace(/>/g, '&gt;')
+                         .replace(/"/g, '&quot;')
+                         .replace(/'/g, '&#039;');
+        
+        console.log("After HTML escape:", JSON.stringify(text));
+        
+        // Replace newlines with <br>
+        text = text.replace(/\n/g, '<br>');
+        
+        console.log("After newline replacement:", JSON.stringify(text));
+        
+        // Format code blocks (```)
+        text = text.replace(/```([\s\S]*?)```/g, '<pre class="code-block">$1</pre>');
+        
+        // Format bold text (**)
+        text = text.replace(/\*\*(.*?)\*\*/g, '<strong>$1</strong>');
+        
+        // Format italic text (*)
+        text = text.replace(/\*(.*?)\*/g, '<em>$1</em>');
+        
+        // Format bullet points
+        const lines = text.split('<br>');
+        console.log("Split lines:", lines);
+        
+        const formattedLines = [];
+        let inList = false;
+        
+        for (const line of lines) {
+            const bulletMatch = line.match(/^• (.*?)$/);
+            if (bulletMatch) {
+                if (!inList) {
+                    formattedLines.push('<ul class="bullet-list">');
+                    inList = true;
+                }
+                formattedLines.push(`<li>${bulletMatch[1]}</li>`);
+            } else {
+                if (inList) {
+                    formattedLines.push('</ul>');
+                    inList = false;
+                }
+                formattedLines.push(line);
+            }
+        }
+        
+        if (inList) {
+            formattedLines.push('</ul>');
+        }
+        
+        // Join lines back together
+        const result = formattedLines.join('');
+        console.log("Final formatted result:", JSON.stringify(result));
+        return result;
+    }
+    
+    // Message sending via WebSocket
+    const messageForm = document.getElementById('messageForm');
+    const messageContent = document.getElementById('messageContent');
+    
+    messageForm.addEventListener('submit', function(e) {
+        e.preventDefault();
+        console.log("Form submitted");
+        
+        const message = messageContent.value;  // Use the raw value, don't trim it
+        
+        // Debug the raw message content
+        console.log("Raw message from textarea:", JSON.stringify(message));
+        console.log("Message has newlines:", (message.match(/\n/g) || []).length);
+        console.log("Message length:", message.length);
+        
+        if (message && message.trim() !== '') {  // Only check if it's empty after trimming
+            console.log("Sending message:", message);
+            // Check if socket is connected before sending
+            if (chatSocket && chatSocket.readyState === WebSocket.OPEN) {
+                const data = {
+                    'message': message  // Send the original message with newlines intact
+                };
+                console.log("WebSocket sending:", JSON.stringify(data));
+                chatSocket.send(JSON.stringify(data));
+                
+                // Clear input field
+                messageContent.value = '';
+            } else {
+                console.error('WebSocket is not connected');
+                alert('Unable to send message - connection lost. Please try again.');
+            }
+        }
+    });
+    
+    // Message formatting and other functionality from original script
+    const messageTextarea = document.getElementById('messageContent');
+    const formatButtons = document.querySelectorAll('.format-btn');
+    
+    // Auto-resize textarea function
+    function autoResizeTextarea() {
+        const container = document.querySelector('.message-input-container');
+        messageTextarea.style.height = '22px'; // Reset height to calculate properly
+        
+        const scrollHeight = messageTextarea.scrollHeight;
+        if (scrollHeight > 22) {
+            // Multi-line text
+            messageTextarea.style.height = Math.min(scrollHeight, 200) + 'px';
+            container.classList.add('expanded');
+        } else {
+            // Single line text
+            messageTextarea.style.height = '22px';
+            container.classList.remove('expanded');
+        }
+    }
+    
+    // Add input event listener to resize textarea as user types
+    messageTextarea.addEventListener('input', autoResizeTextarea);
+    
+    // Handle Shift+Enter for new line, Enter for submit
+    messageTextarea.addEventListener('keydown', function(event) {
+        if (event.key === 'Enter') {
+            if (event.shiftKey) {
+                // Allow default behavior (new line) for Shift+Enter
+                setTimeout(autoResizeTextarea, 0); // Resize after new line is added
+            } else {
+                // Submit form on Enter without shift
+                event.preventDefault();
+                messageForm.dispatchEvent(new Event('submit'));
+            }
+        }
+    });
+    
+    // Ensure formatting buttons work properly
+    formatButtons.forEach(button => {
+        button.addEventListener('click', function(e) {
+            e.preventDefault();
+            const format = button.getAttribute('data-format');
+            const textarea = messageTextarea;
+            const start = textarea.selectionStart;
+            const end = textarea.selectionEnd;
+            const selectedText = textarea.value.substring(start, end);
+            
+            let formattedText = '';
+            let cursorOffset = 0;
+            
+            switch(format) {
+                case 'bold':
+                    formattedText = `**${selectedText}**`;
+                    if (selectedText === '') {
+                        cursorOffset = 2; // Place cursor between ** and **
+                    }
+                    break;
+                case 'italic':
+                    formattedText = `*${selectedText}*`;
+                    if (selectedText === '') {
+                        cursorOffset = 1; // Place cursor between * and *
+                    }
+                    break;
+                case 'bullet':
+                    // Split by new lines and add bullets
+                    if (selectedText) {
+                        const lines = selectedText.split('\n');
+                        formattedText = lines.map(line => `• ${line}`).join('\n');
+                    } else {
+                        formattedText = '• ';
+                    }
+                    break;
+            }
+            
+            // Insert the formatted text
+            textarea.value = 
+                textarea.value.substring(0, start) + 
+                formattedText + 
+                textarea.value.substring(end);
+            
+            // Position cursor appropriately
+            if (selectedText === '' && cursorOffset > 0) {
+                textarea.selectionStart = start + cursorOffset;
+                textarea.selectionEnd = start + cursorOffset;
+            } else {
+                textarea.selectionStart = start + formattedText.length;
+                textarea.selectionEnd = start + formattedText.length;
+            }
+            
+            // Resize the textarea after formatting is applied
+            autoResizeTextarea();
+            
+            // Focus back on the textarea
+            textarea.focus();
+        });
+    });
+    
+    // Initial resize when page loads
+    setTimeout(autoResizeTextarea, 0);
+    
+    // Message Actions Dropdown
+    document.querySelectorAll('.message-actions-toggle').forEach(toggle => {
+        toggle.addEventListener('click', function(e) {
+            e.preventDefault();
+            // Close all other dropdowns
+            document.querySelectorAll('.dropdown-menu').forEach(menu => {
+                if (menu !== this.nextElementSibling) {
+                    menu.classList.remove('show');
+                }
+            });
+            // Toggle this dropdown
+            this.nextElementSibling.classList.toggle('show');
+        });
+    });
+    
+    // Close dropdowns when clicking outside
+    document.addEventListener('click', function(e) {
+        if (!e.target.matches('.message-actions-toggle') && !e.target.closest('.dropdown-menu')) {
+            document.querySelectorAll('.dropdown-menu').forEach(menu => {
+                menu.classList.remove('show');
+            });
+        }
+    });
+    
+    // Edit Message
+    document.querySelectorAll('.edit-message-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const messageId = this.getAttribute('data-message-id');
+            const messageText = document.getElementById(`message-text-${messageId}`);
+            const editForm = document.getElementById(`edit-form-${messageId}`);
+            
+            // Hide message text and show edit form
+            messageText.style.display = 'none';
+            editForm.style.display = 'block';
+            
+            // Focus textarea and position cursor at end
+            const textarea = editForm.querySelector('textarea');
+            textarea.focus();
+            textarea.selectionStart = textarea.value.length;
+            
+            // Handle keydown events on the edit textarea
+            textarea.addEventListener('keydown', function(e) {
+                if (e.key === 'Enter' && !e.shiftKey) {
+                    // Submit form on Enter without shift
+                    e.preventDefault();
+                    this.closest('form').submit();
+                } else if (e.key === 'Escape') {
+                    // Cancel on Escape
+                    e.preventDefault();
+                    messageText.style.display = 'block';
+                    editForm.style.display = 'none';
+                }
+            });
+        });
+    });
+    
+    // Cancel Edit
+    document.querySelectorAll('.cancel-edit').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const messageId = this.getAttribute('data-message-id');
+            const messageText = document.getElementById(`message-text-${messageId}`);
+            const editForm = document.getElementById(`edit-form-${messageId}`);
+            
+            messageText.style.display = 'block';
+            editForm.style.display = 'none';
+        });
+    });
+    
+    // Delete Message
+    document.querySelectorAll('.delete-message-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            if (confirm('Are you sure you want to delete this message?')) {
+                const messageId = this.getAttribute('data-message-id');
+                const form = document.createElement('form');
+                form.method = 'POST';
+                form.action = `/channels/messages/${messageId}/delete/`;
+                
+                // Add CSRF token
+                const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+                const csrfInput = document.createElement('input');
+                csrfInput.type = 'hidden';
+                csrfInput.name = 'csrfmiddlewaretoken';
+                csrfInput.value = csrfToken;
+                form.appendChild(csrfInput);
+                
+                document.body.appendChild(form);
+                form.submit();
+            }
+        });
+    });
+    
+    // Emoji Selector and Reactions
+    document.querySelectorAll('.add-reaction-btn').forEach(btn => {
+        btn.addEventListener('click', function() {
+            const messageId = this.getAttribute('data-message-id');
+            // Simplified emoji picker - in a real app, you'd use a proper emoji picker library
+            const commonEmojis = ['👍', '👎', '❤️', '😄', '😮', '😢', '👀'];
+            
+            // Create and show the emoji picker
+            let picker = document.getElementById('emoji-picker');
+            if (!picker) {
+                picker = document.createElement('div');
+                picker.id = 'emoji-picker';
+                picker.className = 'emoji-picker';
+                document.body.appendChild(picker);
+                
+                // Add emojis to picker
+                commonEmojis.forEach(emoji => {
+                    const emojiBtn = document.createElement('button');
+                    emojiBtn.className = 'emoji-option';
+                    emojiBtn.textContent = emoji;
+                    emojiBtn.addEventListener('click', function() {
+                        // Send reaction
+                        const form = document.createElement('form');
+                        form.method = 'POST';
+                        form.action = `/channels/messages/${messageId}/react/`;
+                        
+                        // Add CSRF token
+                        const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+                        const csrfInput = document.createElement('input');
+                        csrfInput.type = 'hidden';
+                        csrfInput.name = 'csrfmiddlewaretoken';
+                        csrfInput.value = csrfToken;
+                        form.appendChild(csrfInput);
+                        
+                        // Add emoji input
+                        const emojiInput = document.createElement('input');
+                        emojiInput.type = 'hidden';
+                        emojiInput.name = 'emoji';
+                        emojiInput.value = emoji;
+                        form.appendChild(emojiInput);
+                        
+                        document.body.appendChild(form);
+                        form.submit();
+                        
+                        // Hide picker
+                        picker.style.display = 'none';
+                    });
+                    picker.appendChild(emojiBtn);
+                });
+            }
+            
+            // Position the picker near the button
+            const rect = this.getBoundingClientRect();
+            picker.style.display = 'flex';
+            picker.style.top = `${rect.bottom + window.scrollY}px`;
+            picker.style.left = `${rect.left + window.scrollX}px`;
+            
+            // Close picker when clicking outside
+            document.addEventListener('click', function closePicker(e) {
+                if (!e.target.closest('#emoji-picker') && !e.target.closest('.add-reaction-btn')) {
+                    picker.style.display = 'none';
+                    document.removeEventListener('click', closePicker);
+                }
+            });
+        });
+    });
+    
+    // Toggle existing reactions
+    document.querySelectorAll('.reaction-badge').forEach(badge => {
+        badge.addEventListener('click', function() {
+            const messageId = this.getAttribute('data-message-id');
+            const emoji = this.getAttribute('data-emoji');
+            
+            // Send reaction toggle
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = `/channels/messages/${messageId}/react/`;
+            
+            // Add CSRF token
+            const csrfToken = document.querySelector('[name=csrfmiddlewaretoken]').value;
+            const csrfInput = document.createElement('input');
+            csrfInput.type = 'hidden';
+            csrfInput.name = 'csrfmiddlewaretoken';
+            csrfInput.value = csrfToken;
+            form.appendChild(csrfInput);
+            
+            // Add emoji input
+            const emojiInput = document.createElement('input');
+            emojiInput.type = 'hidden';
+            emojiInput.name = 'emoji';
+            emojiInput.value = emoji;
+            form.appendChild(emojiInput);
+            
+            document.body.appendChild(form);
+            form.submit();
+        });
+    });
+    
+    // Channel dropdown menu
+    const channelDropdownToggle = document.querySelector('.channel-dropdown-toggle');
+    if (channelDropdownToggle) {
+        channelDropdownToggle.addEventListener('click', function(e) {
+            e.stopPropagation();
+            document.querySelector('.channel-dropdown-menu').classList.toggle('show');
+        });
+        
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.channel-dropdown')) {
+                const dropdownMenu = document.querySelector('.channel-dropdown-menu');
+                if (dropdownMenu && dropdownMenu.classList.contains('show')) {
+                    dropdownMenu.classList.remove('show');
+                }
+            }
+        });
+    }
+    
+    // Server dropdown menu
+    const serverDropdownToggle = document.querySelector('.server-header .dropdown-toggle');
+    if (serverDropdownToggle) {
+        serverDropdownToggle.addEventListener('click', function(e) {
+            e.stopPropagation();
+            // Get the dropdown menu element directly
+            const dropdownMenu = this.nextElementSibling;
+            
+            // Toggle the 'show' class
+            dropdownMenu.classList.toggle('show');
+            
+            // Log for debugging
+            console.log('Server dropdown clicked', dropdownMenu, dropdownMenu.classList.contains('show'));
+        });
+        
+        // Close dropdown when clicking outside
+        document.addEventListener('click', function(event) {
+            if (!event.target.closest('.server-header .dropdown')) {
+                const dropdownMenu = document.querySelector('.server-header .dropdown-menu');
+                if (dropdownMenu && dropdownMenu.classList.contains('show')) {
+                    dropdownMenu.classList.remove('show');
+                }
+            }
+        });
+    }
+});
+</script>
+
+<style>
+/* New CSS for enhanced message form */
+.message-form {
+    background-color: transparent;
+    padding: 10px 15px 20px;
+    position: sticky;
+    bottom: 0;
+    width: 100%;
+}
+
+.formatting-toolbar {
+    display: flex;
+    gap: 8px;
+    margin-bottom: 8px;
+    padding: 5px 10px;
+    background-color: #2f3136;
+    border-radius: 22px 22px 0 0;
+    margin: 0 40px;
+}
+
+.format-btn {
+    background: transparent;
+    border: none;
+    color: #b9bbbe;
+    cursor: pointer;
+    font-size: 16px;
+    padding: 6px 10px;
+    border-radius: 3px;
+    transition: all 0.2s ease;
+}
+
+.format-btn:hover {
+    background-color: #4f535c;
+    color: #fff;
+    transform: translateY(-2px);
+}
+
+.format-btn:active {
+    transform: translateY(0);
+}
+
+.message-input-container {
+    position: relative;
+    background-color: #40444b;
+    border-radius: 0 0 22px 22px;
+    padding: 12px 20px;
+    padding-right: 50px; /* Make room for the send button */
+    transition: border 0.2s ease, height 0.2s ease;
+    border: 1px solid transparent;
+    margin: 0 40px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.2);
+    height: 46px; /* Fixed height for single line: padding (24px) + text height (22px) */
+    overflow: hidden;
+}
+
+.message-input-container:focus-within {
+    border-color: #7289da;
+    box-shadow: 0 0 5px rgba(114, 137, 218, 0.5);
+}
+
+.message-textarea {
+    width: 100%;
+    height: 22px; /* Fixed initial height for one line */
+    min-height: 22px;
+    max-height: 200px;
+    border: none;
+    background: transparent;
+    color: #dcddde;
+    font-size: 16px;
+    resize: none;
+    outline: none;
+    padding: 0;
+    margin: 0;
+    font-family: inherit;
+    overflow-y: hidden; /* Hide scrollbar when not needed */
+    line-height: 1.4;
+}
+
+.message-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    position: absolute;
+    right: 12px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.message-hint {
+    display: none; /* Hide the hint in single-line mode */
+    font-size: 12px;
+    color: #72767d;
+}
+
+.btn-send {
+    background: #5865f2;
+    color: white;
+    border: none;
+    border-radius: 50%;
+    width: 32px;
+    height: 32px;
+    padding: 0;
+    cursor: pointer;
+    transition: background-color 0.2s, transform 0.1s;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+}
+
+.btn-send:hover {
+    background: #4752c4;
+    transform: translateY(-2px);
+}
+
+.btn-send:active {
+    transform: translateY(0);
+}
+
+/* Update the auto-resize behavior to adjust the container height */
+.message-input-container.expanded {
+    height: auto;
+    max-height: 238px; /* Accommodate for max 200px text + padding */
+    overflow-y: auto;
+}
+
+.message-input-container.expanded .message-actions {
+    position: static;
+    margin-top: 8px;
+    transform: none;
+}
+
+.message-input-container.expanded .message-hint {
+    display: block;
+}
+
+/* Adjust the messages container padding to match the new design */
+.messages-container {
+    flex: 1;
+    overflow-y: auto;
+    overflow-x: hidden;
+    padding: 0 16px 10px;
+    margin-bottom: 10px;
+    max-height: calc(100vh - 170px);
+}
+
+/* Message formatting styles */
+.code-block {
+    background-color: #2f3136;
+    border-radius: 4px;
+    padding: 8px;
+    font-family: monospace;
+    margin: 4px 0;
+    white-space: pre-wrap;
+    color: #dcddde;
+}
+
+.bullet-list {
+    padding-left: 20px;
+    margin: 4px 0;
+}
+
+.bullet-list li {
+    margin-bottom: 4px;
+}
+
+strong {
+    font-weight: bold;
+}
+
+em {
+    font-style: italic;
+}
+
+/* Message Actions Dropdown */
+.message-header {
+    display: flex;
+    align-items: center;
+    margin-bottom: 4px;
+}
+
+.message-author {
+    font-weight: 500;
+    margin-right: 8px;
+}
+
+.message-timestamp {
+    font-size: 0.75rem;
+    color: #72767d;
+}
+
+.message-actions-dropdown {
+    position: relative;
+    margin-left: auto;
+}
+
+.message-actions-toggle {
+    background: transparent;
+    border: none;
+    color: #b9bbbe;
+    cursor: pointer;
+    padding: 4px 8px;
+    border-radius: 3px;
+    display: none;
+}
+
+.message-item:hover .message-actions-toggle {
+    display: block;
+}
+
+.dropdown-menu {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    background: #18191c;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    min-width: 120px;
+    z-index: 1000;
+    display: none;
+}
+
+.dropdown-menu.show {
+    display: block;
+}
+
+.dropdown-item {
+    padding: 8px 12px;
+    color: #dcddde;
+    background: transparent;
+    border: none;
+    width: 100%;
+    text-align: left;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.dropdown-item:hover {
+    background: #4f535c;
+}
+
+/* Edit Message Form */
+.message-edit-form {
+    margin-top: 4px;
+    margin-bottom: 4px;
+}
+
+.edit-textarea {
+    width: 100%;
+    min-height: 40px;
+    background: #40444b;
+    border: none;
+    border-radius: 4px;
+    color: #dcddde;
+    padding: 10px;
+    font-family: inherit;
+    font-size: 1rem;
+    resize: vertical;
+}
+
+.edit-actions {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-top: 8px;
+    font-size: 0.75rem;
+}
+
+.edit-hint {
+    color: #72767d;
+}
+
+.btn-cancel {
+    background: transparent;
+    color: #dcddde;
+    border: none;
+    cursor: pointer;
+    padding: 4px 8px;
+    margin-right: 8px;
+}
+
+.btn-save {
+    background: #5865f2;
+    color: white;
+    border: none;
+    border-radius: 3px;
+    padding: 4px 12px;
+    cursor: pointer;
+}
+
+/* Reactions */
+.message-reactions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px;
+    margin-top: 6px;
+}
+
+.reaction-badge {
+    display: flex;
+    align-items: center;
+    background: #2f3136;
+    border-radius: 12px;
+    padding: 4px 8px;
+    font-size: 0.85rem;
+    cursor: pointer;
+    transition: background-color 0.2s;
+}
+
+.reaction-badge:hover {
+    background: #36393f;
+}
+
+.reaction-badge.user-reacted {
+    background: #4f535c;
+}
+
+.reaction-emoji {
+    margin-right: 4px;
+}
+
+.add-reaction-btn {
+    background: transparent;
+    border: none;
+    color: #b9bbbe;
+    cursor: pointer;
+    padding: 4px;
+    border-radius: 50%;
+    font-size: 1rem;
+    display: none;
+}
+
+.message-item:hover .add-reaction-btn {
+    display: block;
+}
+
+.add-reaction-btn:hover {
+    background: #40444b;
+    color: #dcddde;
+}
+
+/* Emoji Picker */
+.emoji-picker {
+    position: absolute;
+    background: #2f3136;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    padding: 8px;
+    display: none;
+    flex-wrap: wrap;
+    gap: 6px;
+    z-index: 1000;
+}
+
+.emoji-option {
+    background: transparent;
+    border: none;
+    font-size: 1.2rem;
+    padding: 6px;
+    cursor: pointer;
+    border-radius: 4px;
+}
+
+.emoji-option:hover {
+    background: #36393f;
+}
+
+/* Channel dropdown menu */
+.channel-header {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    padding: 15px;
+    border-bottom: 1px solid #42464D;
+    background-color: #36393f;
+}
+
+.channel-actions {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+}
+
+.channel-dropdown {
+    position: relative;
+}
+
+.channel-dropdown-toggle {
+    background: transparent;
+    border: none;
+    color: #b9bbbe;
+    cursor: pointer;
+    padding: 6px;
+    border-radius: 3px;
+}
+
+.channel-dropdown-toggle:hover {
+    color: #fff;
+    background-color: #4f535c;
+}
+
+.channel-dropdown-menu {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    background: #18191c;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    min-width: 180px;
+    z-index: 1000;
+    display: none;
+}
+
+.channel-dropdown-menu.show {
+    display: block;
+}
+
+.username-link {
+    color: #fff;
+    text-decoration: none;
+    font-weight: 500;
+    transition: text-decoration 0.2s;
+}
+
+.username-link:hover {
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+.websocket-error {
+    background-color: #f04747;
+    color: white;
+    padding: 10px 15px;
+    margin: 10px 0;
+    border-radius: 4px;
+    text-align: center;
+    font-size: 14px;
+    z-index: 100;
+}
+
+.websocket-error p {
+    margin: 0 0 10px 0;
+}
+
+.websocket-error button {
+    background-color: white;
+    color: #f04747;
+    border: none;
+    padding: 5px 10px;
+    margin: 0 5px;
+    border-radius: 3px;
+    cursor: pointer;
+    font-weight: 500;
+}
+
+.websocket-error button:hover {
+    background-color: #e0e0e0;
+}
+
+.server-container {
+    display: flex;
+    height: calc(100vh - 60px);
+    background-color: #36393f;
+    overflow: hidden;
+    width: 100%;
+}
+
+.server-main {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+    max-width: calc(100% - 480px); /* Subtract width of both sidebars */
+}
+
+.channels-sidebar {
+    width: 240px;
+    background-color: #2f3136;
+    display: flex;
+    flex-direction: column;
+    overflow: hidden;
+}
+
+.members-sidebar {
+    width: 240px;
+    min-width: 240px;
+    background-color: #2f3136;
+    display: flex;
+    flex-direction: column;
+    overflow-y: auto;
+    overflow-x: hidden;
+    height: calc(100vh - 60px);
+}
+
+.message-text {
+    white-space: pre-wrap !important;
+    word-break: break-word;
+    font-family: inherit;
+    line-height: 1.5; 
+    overflow-wrap: break-word;
+}
+
+/* Add or update these styles to ensure the server dropdown is visible */
+.server-header .dropdown {
+    position: relative;
+}
+
+.server-header .dropdown-toggle {
+    background: transparent;
+    border: none;
+    color: #b9bbbe;
+    cursor: pointer;
+    padding: 8px;
+    border-radius: 4px;
+    transition: all 0.2s ease;
+}
+
+.server-header .dropdown-toggle:hover {
+    color: #fff;
+    background-color: rgba(79, 83, 92, 0.4);
+}
+
+.server-header .dropdown-menu {
+    position: absolute;
+    right: 0;
+    top: 100%;
+    background: #18191c;
+    border-radius: 4px;
+    box-shadow: 0 4px 12px rgba(0, 0, 0, 0.5);
+    min-width: 180px;
+    z-index: 1001; /* Higher z-index to ensure it's on top */
+    display: none;
+    margin-top: 5px;
+    overflow: visible;
+}
+
+.server-header .dropdown-menu.show {
+    display: block !important;
+}
+
+.server-header .dropdown-item {
+    padding: 10px 15px;
+    color: #dcddde;
+    text-decoration: none;
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    transition: background-color 0.2s ease;
+}
+
+.server-header .dropdown-item:hover {
+    background: #4f535c;
+    color: #fff;
+}
+</style>
+{% endblock %} 

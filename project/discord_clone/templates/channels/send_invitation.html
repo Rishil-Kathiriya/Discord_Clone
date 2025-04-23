@@ -1,0 +1,169 @@
+{% extends "base.html" %}
+
+{% block title %}Invite to {{ server.name }} - Discord Clone{% endblock %}
+
+{% block extra_head %}
+<style>
+    .messages {
+        margin-bottom: 20px;
+    }
+    .form-error {
+        margin-bottom: 20px;
+        width: 100%;
+        padding: 5px 0;
+    }
+    .alert {
+        padding: 10px 15px;
+        border-radius: 4px;
+        margin-bottom: 10px;
+    }
+    .alert-danger {
+        background-color: #f8d7da;
+        color: #721c24;
+        border: 1px solid #f5c6cb;
+        font-weight: 500;
+        display: flex;
+        align-items: center;
+        border-left: 4px solid #dc3545;
+    }
+    .alert-danger i {
+        margin-right: 8px;
+        color: #dc3545;
+    }
+    .alert-success {
+        background-color: #d4edda;
+        color: #155724;
+        border: 1px solid #c3e6cb;
+    }
+    .alert-info {
+        background-color: #d1ecf1;
+        color: #0c5460;
+        border: 1px solid #bee5eb;
+    }
+    .form-group {
+        margin-bottom: 20px;
+    }
+    
+    .form-text {
+        margin-top: 5px;
+        color: #8e9297;
+        font-size: 14px;
+    }
+    
+    .form-help-text {
+        margin-top: 8px;
+        font-style: italic;
+        color: #687dc6;
+        font-size: 0.9em;
+        border-left: 3px solid #687dc6;
+        padding-left: 8px;
+        margin-left: 2px;
+    }
+    .username-feedback {
+        margin-top: 5px;
+        font-size: 0.9em;
+        display: block;
+        clear: both;
+    }
+    .username-exists {
+        color: #155724;
+    }
+    .username-not-exists {
+        color: #721c24;
+    }
+    .hidden {
+        display: none;
+    }
+</style>
+{% endblock %}
+
+{% block content %}
+<div class="create-server-container">
+    <div class="create-server-box">
+        <h1>Invite to {{ server.name }}</h1>
+        <p class="server-description">Invite friends to join your server.</p>
+        
+        <form method="post" class="create-server-form">
+            {% csrf_token %}
+            
+            {% if error_message %}
+            <div class="form-error">
+                <div class="alert alert-danger">
+                    <i class="fas fa-exclamation-circle"></i> {{ error_message }}
+                </div>
+            </div>
+            {% endif %}
+
+            <div class="form-group">
+                <label for="id_username">Username</label>
+                <input type="text" name="username" id="id_username" value="{{ username }}" required placeholder="Enter username to invite">
+                <div class="form-text">The username of the person you want to invite</div>
+                <div class="form-help-text">Make sure to enter the exact username. Usernames are case-sensitive.</div>
+            </div>
+
+            <div class="form-actions">
+                <button type="submit" class="btn btn-primary">Send Invitation</button>
+                <a href="{% url 'server_channels:server_detail' server.id %}" class="btn btn-secondary">Cancel</a>
+            </div>
+        </form>
+    </div>
+</div>
+{% endblock %}
+
+{% block extra_js %}
+<script>
+    document.addEventListener('DOMContentLoaded', function() {
+        const usernameInput = document.getElementById('id_username');
+        const formHelp = document.querySelector('.form-help-text');
+        
+        const feedbackDiv = document.createElement('div');
+        feedbackDiv.className = 'username-feedback hidden';
+        
+        // Insert after the form help text for better spacing
+        if (formHelp && formHelp.parentNode) {
+            formHelp.parentNode.insertBefore(feedbackDiv, formHelp.nextSibling);
+        } else {
+            usernameInput.parentNode.appendChild(feedbackDiv);
+        }
+        
+        let timeoutId = null;
+        
+        usernameInput.addEventListener('input', function() {
+            const username = this.value.trim();
+            
+            // Clear previous timeout
+            if (timeoutId) {
+                clearTimeout(timeoutId);
+            }
+            
+            // Hide feedback while typing
+            feedbackDiv.className = 'username-feedback hidden';
+            
+            // Don't check if empty
+            if (!username) {
+                return;
+            }
+            
+            // Set a timeout to avoid too many requests
+            timeoutId = setTimeout(function() {
+                // Check username via fetch API
+                fetch(`{% url 'server_channels:check_username' %}?username=${encodeURIComponent(username)}`)
+                    .then(response => response.json())
+                    .then(data => {
+                        feedbackDiv.className = 'username-feedback';
+                        if (data.exists) {
+                            feedbackDiv.className = 'username-feedback username-exists';
+                            feedbackDiv.innerHTML = '<i class="fas fa-check-circle"></i> Username exists';
+                        } else {
+                            feedbackDiv.className = 'username-feedback username-not-exists';
+                            feedbackDiv.innerHTML = '<i class="fas fa-times-circle"></i> Username does not exist';
+                        }
+                    })
+                    .catch(error => {
+                        console.error('Error checking username:', error);
+                    });
+            }, 500);  // Wait 500ms after typing stops
+        });
+    });
+</script>
+{% endblock %} 

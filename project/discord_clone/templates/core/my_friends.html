@@ -1,0 +1,487 @@
+{% extends "base.html" %}
+{% load static %}
+
+{% block title %}My Friends - Discord Clone{% endblock %}
+
+{% block content %}
+<div class="friends-container">
+    {% if messages %}
+    <div class="messages-container">
+        {% for message in messages %}
+            <div class="alert {% if message.tags %}alert-{{ message.tags }}{% else %}alert-info{% endif %}">
+                <i class="fas {% if message.tags == 'success' %}fa-check-circle{% elif message.tags == 'error' %}fa-exclamation-circle{% else %}fa-info-circle{% endif %}"></i>
+                <span>{{ message }}</span>
+            </div>
+        {% endfor %}
+    </div>
+    {% endif %}
+
+    <div class="friends-header">
+        <h1>My Friends</h1>
+        <div class="friends-search">
+            <form method="get" action="{% url 'core:my_friends' %}">
+                <div class="search-container">
+                    <input type="text" name="search" placeholder="Find or add friends..." class="search-input" value="{{ search_query }}">
+                    <button type="submit" class="btn-search">
+                        <i class="fas fa-search"></i>
+                    </button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    {% if search_results %}
+    <div class="friends-section">
+        <h2>Search Results</h2>
+        <div class="friends-list">
+            {% for user in search_results %}
+            <div class="friend-card">
+                <div class="friend-avatar">
+                    {% if user.profile.avatar %}
+                        <img src="{{ user.profile.avatar.url }}" alt="{{ user.username }}" class="user-avatar">
+                    {% else %}
+                        <img src="{% static 'images/default-avatar.svg' %}" alt="{{ user.username }}" class="user-avatar">
+                    {% endif %}
+                </div>
+                <div class="friend-info">
+                    <h3 class="friend-name">{{ user.username }}</h3>
+                    <div class="friend-status {% if user.profile.online %}online{% else %}offline{% endif %}">
+                        {% if user.profile.online %}Online{% else %}Offline{% endif %}
+                    </div>
+                    <div class="friend-actions">
+                        {% if user.relationship == 'friend' %}
+                            <a href="{% url 'chat:direct_messages' user.id %}" class="btn btn-primary">
+                                <i class="fas fa-comment"></i> Message
+                            </a>
+                            <form method="post" action="{% url 'core:unfriend' user.id %}" onsubmit="return confirm('Are you sure you want to unfriend {{ user.username }}?');">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-danger">
+                                    <i class="fas fa-user-times"></i> Unfriend
+                                </button>
+                            </form>
+                        {% elif user.relationship == 'sent_request' %}
+                            <button class="btn btn-secondary" disabled>
+                                <i class="fas fa-clock"></i> Request Sent
+                            </button>
+                        {% elif user.relationship == 'received_request' %}
+                            {% for request in received_requests %}
+                                {% if request.sender.id == user.id %}
+                                <form method="post" action="{% url 'core:handle_friend_request' request.id 'accept' %}">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-primary">
+                                        <i class="fas fa-check"></i> Accept
+                                    </button>
+                                </form>
+                                {% endif %}
+                            {% endfor %}
+                        {% else %}
+                            <form method="post" action="{% url 'core:send_friend_request' user.id %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-user-plus"></i> Add Friend
+                                </button>
+                            </form>
+                        {% endif %}
+                        
+                        {% if user.relationship != 'none' and user.relationship != 'friend' %}
+                            <a href="{% url 'users:view_user_profile' user.id %}" class="btn btn-secondary">
+                                <i class="fas fa-user"></i> Profile
+                            </a>
+                        {% endif %}
+                    </div>
+                </div>
+            </div>
+            {% endfor %}
+        </div>
+    </div>
+    {% endif %}
+
+    <div class="friends-sections">
+        <!-- Pending Friend Requests Section -->
+        {% if received_requests %}
+        <div class="friends-section">
+            <h2>Pending Friend Requests</h2>
+            <div class="friends-list">
+                {% for request in received_requests %}
+                <div class="friend-card">
+                    <div class="friend-avatar">
+                        {% if request.sender.profile.avatar %}
+                            <img src="{{ request.sender.profile.avatar.url }}" alt="{{ request.sender.username }}" class="user-avatar">
+                        {% else %}
+                            <img src="{% static 'images/default-avatar.svg' %}" alt="{{ request.sender.username }}" class="user-avatar">
+                        {% endif %}
+                    </div>
+                    <div class="friend-info">
+                        <h3 class="friend-name">{{ request.sender.username }}</h3>
+                        <div class="friend-actions">
+                            <form method="post" action="{% url 'core:handle_friend_request' request.id 'accept' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-primary">
+                                    <i class="fas fa-check"></i> Accept
+                                </button>
+                            </form>
+                            <form method="post" action="{% url 'core:handle_friend_request' request.id 'reject' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-secondary">
+                                    <i class="fas fa-times"></i> Decline
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Sent Friend Requests Section -->
+        {% if sent_requests %}
+        <div class="friends-section">
+            <h2>Sent Friend Requests</h2>
+            <div class="friends-list">
+                {% for request in sent_requests %}
+                <div class="friend-card">
+                    <div class="friend-avatar">
+                        {% if request.receiver.profile.avatar %}
+                            <img src="{{ request.receiver.profile.avatar.url }}" alt="{{ request.receiver.username }}" class="user-avatar">
+                        {% else %}
+                            <img src="{% static 'images/default-avatar.svg' %}" alt="{{ request.receiver.username }}" class="user-avatar">
+                        {% endif %}
+                    </div>
+                    <div class="friend-info">
+                        <h3 class="friend-name">{{ request.receiver.username }}</h3>
+                        <p class="friend-status">Pending</p>
+                        <div class="friend-actions">
+                            <form method="post" action="{% url 'core:handle_friend_request' request.id 'cancel' %}">
+                                {% csrf_token %}
+                                <button type="submit" class="btn btn-secondary">
+                                    <i class="fas fa-times"></i> Cancel
+                                </button>
+                            </form>
+                        </div>
+                    </div>
+                </div>
+                {% endfor %}
+            </div>
+        </div>
+        {% endif %}
+
+        <!-- Friends List Section -->
+        <div class="friends-section">
+            <h2>All Friends</h2>
+            <div class="friends-list">
+                {% if friends %}
+                    {% for friend in friends %}
+                    <div class="friend-card">
+                        <div class="friend-avatar">
+                            {% if friend.profile.avatar %}
+                                <img src="{{ friend.profile.avatar.url }}" alt="{{ friend.username }}" class="user-avatar">
+                            {% else %}
+                                <img src="{% static 'images/default-avatar.svg' %}" alt="{{ friend.username }}" class="user-avatar">
+                            {% endif %}
+                        </div>
+                        <div class="friend-info">
+                            <h3 class="friend-name">{{ friend.username }}</h3>
+                            <div class="friend-actions">
+                                <a href="{% url 'chat:direct_messages' friend.id %}" class="btn btn-primary">
+                                    <i class="fas fa-comment"></i> Message
+                                </a>
+                                <a href="{% url 'users:view_user_profile' friend.id %}" class="btn btn-secondary">
+                                    <i class="fas fa-user"></i> Profile
+                                </a>
+                                <form method="post" action="{% url 'core:unfriend' friend.id %}" onsubmit="return confirm('Are you sure you want to unfriend {{ friend.username }}?');">
+                                    {% csrf_token %}
+                                    <button type="submit" class="btn btn-danger">
+                                        <i class="fas fa-user-times"></i> Unfriend
+                                    </button>
+                                </form>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                {% else %}
+                    <div class="empty-friends">
+                        <p>You don't have any friends yet. Add friends to see them here.</p>
+                    </div>
+                {% endif %}
+            </div>
+        </div>
+    </div>
+</div>
+
+<style>
+    .friends-container {
+        max-width: 800px;
+        margin: 0 auto;
+        padding: 20px;
+    }
+    
+    .friends-header {
+        margin-bottom: 20px;
+        border-bottom: 1px solid #36393f;
+        padding-bottom: 10px;
+    }
+    
+    .friends-section {
+        margin-bottom: 30px;
+    }
+    
+    .friends-section h2 {
+        font-size: 18px;
+        margin-bottom: 15px;
+        color: #8e9297;
+    }
+    
+    .friends-list {
+        display: flex;
+        flex-direction: column;
+        gap: 10px;
+    }
+    
+    .friend-card {
+        display: flex;
+        background-color: #2f3136;
+        border-radius: 5px;
+        padding: 12px;
+        align-items: center;
+    }
+    
+    .friend-avatar {
+        margin-right: 15px;
+        width: 40px;
+        height: 40px;
+        flex-shrink: 0;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+    }
+    
+    .friend-avatar img.user-avatar {
+        width: 100%;
+        height: 100%;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+    
+    .avatar-placeholder {
+        width: 40px;
+        height: 40px;
+        background-color: #7289da;
+        border-radius: 50%;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        color: white;
+        font-weight: bold;
+    }
+    
+    .friend-info {
+        flex: 1;
+        display: flex;
+        flex-direction: column;
+        min-width: 0; /* Ensures flex items can shrink below minimum content size */
+        justify-content: center;
+    }
+    
+    .friend-info h3, .friend-name {
+        margin: 0 0 5px 0;
+        font-size: 16px;
+        color: #fff;
+        line-height: 1.2;
+        display: block;
+    }
+    
+    .friend-status {
+        color: #b9bbbe;
+        font-size: 14px;
+        margin: 0 0 10px 0;
+    }
+    
+    .friend-actions {
+        display: flex;
+        gap: 10px;
+        margin-top: 5px;
+        flex-wrap: wrap;
+    }
+    
+    .empty-friends {
+        text-align: center;
+        color: #8e9297;
+        padding: 20px;
+    }
+
+    .friends-search {
+        margin-top: 15px;
+        width: 100%;
+    }
+
+    .search-container {
+        display: flex;
+        position: relative;
+        max-width: 500px;
+        width: 100%;
+    }
+
+    .search-input {
+        background-color: #202225;
+        border: none;
+        border-radius: 4px;
+        color: #dcddde;
+        flex: 1;
+        font-size: 14px;
+        padding: 10px 40px 10px 12px;
+        width: 100%;
+    }
+
+    .search-input:focus {
+        outline: none;
+        box-shadow: 0 0 0 2px rgba(114, 137, 218, 0.3);
+    }
+
+    .btn-search {
+        position: absolute;
+        right: 8px;
+        top: 50%;
+        transform: translateY(-50%);
+        background: none;
+        border: none;
+        color: #72767d;
+        cursor: pointer;
+        font-size: 14px;
+    }
+
+    .btn-search:hover {
+        color: #dcddde;
+    }
+
+    .btn {
+        display: inline-flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 16px;
+        border-radius: 4px;
+        font-size: 14px;
+        font-weight: 500;
+        cursor: pointer;
+        border: none;
+        text-decoration: none;
+        transition: background-color 0.2s;
+    }
+
+    .btn i {
+        margin-right: 6px;
+    }
+
+    .btn-primary {
+        background-color: #7289da;
+        color: white;
+    }
+
+    .btn-primary:hover {
+        background-color: #677bc4;
+    }
+
+    .btn-secondary {
+        background-color: #4f545c;
+        color: white;
+    }
+
+    .btn-secondary:hover {
+        background-color: #5d6269;
+    }
+
+    .btn-secondary:disabled {
+        opacity: 0.7;
+        cursor: not-allowed;
+    }
+
+    .btn-danger {
+        background-color: #f04747;
+        color: white;
+    }
+    
+    .btn-danger:hover {
+        background-color: #d84040;
+    }
+
+    .friend-status {
+        font-size: 12px;
+        margin-bottom: 8px;
+    }
+
+    .friend-status.online {
+        color: #43b581;
+    }
+
+    .friend-status.offline {
+        color: #747f8d;
+    }
+
+    /* Message alert styling */
+    .messages-container {
+        margin-bottom: 20px;
+    }
+    
+    .alert {
+        padding: 12px 16px;
+        border-radius: 4px;
+        margin-bottom: 10px;
+        display: flex;
+        align-items: center;
+        animation: fadeIn 0.3s ease-in-out;
+    }
+    
+    .alert i {
+        margin-right: 10px;
+        font-size: 18px;
+    }
+    
+    .alert-success {
+        background-color: rgba(67, 181, 129, 0.1);
+        border-left: 4px solid #43b581;
+        color: #43b581;
+    }
+    
+    .alert-error {
+        background-color: rgba(240, 71, 71, 0.1);
+        border-left: 4px solid #f04747;
+        color: #f04747;
+    }
+    
+    .alert-info {
+        background-color: rgba(114, 137, 218, 0.1);
+        border-left: 4px solid #7289da;
+        color: #7289da;
+    }
+    
+    @keyframes fadeIn {
+        from { opacity: 0; transform: translateY(-10px); }
+        to { opacity: 1; transform: translateY(0); }
+    }
+
+    .user-avatar {
+        width: 40px;
+        height: 40px;
+        border-radius: 50%;
+        object-fit: cover;
+    }
+    
+    /* Responsive styles */
+    @media (max-width: 576px) {
+        .friend-card {
+            flex-direction: column;
+            align-items: flex-start;
+        }
+        
+        .friend-avatar {
+            margin-right: 0;
+            margin-bottom: 10px;
+        }
+        
+        .friend-actions {
+            width: 100%;
+            justify-content: flex-start;
+        }
+    }
+</style>
+{% endblock %} 
