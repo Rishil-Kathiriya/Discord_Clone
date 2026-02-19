@@ -1,44 +1,986 @@
 {% extends "base.html" %}
+{% load static %}
 
-{% block title %}Home - Discord Clone{% endblock %}
+{% block title %}Home - CommuneX{% endblock %}
 
 {% block content %}
-<div class="home-container">
-    <div class="servers-sidebar">
-        <div class="servers-header">
-            <h2>Your Servers</h2>
-            <a href="{% url 'server_channels:create_server' %}" class="btn btn-primary">Create Server</a>
-        </div>
-        
-        <div class="servers-list">
-            {% for server in servers %}
-            <div class="server-item">
-                <a href="{% url 'server_channels:server_detail' server.id %}" class="server-link">
-                    {% if server.icon %}
-                        <img src="{{ server.icon.url }}" alt="{{ server.name }}" class="server-icon">
-                    {% else %}
-                        <div class="server-icon-placeholder">{{ server.name|first|upper }}</div>
-                    {% endif %}
-                    <span class="server-name">{{ server.name }}</span>
+<div class="dashboard-page">
+    <!-- Dashboard Header -->
+    <div class="dashboard-header">
+        <div class="dashboard-header-content">
+            <div class="welcome-message">
+                <h1>Welcome back, <span class="user-name">{{ request.user.username }}</span>!</h1>
+                <p>Here's what's happening in your communities today</p>
+            </div>
+            <div class="quick-actions-bar">
+                <a href="{% url 'server_channels:create_server' %}" class="btn btn-create-server">
+                    <i class="fas fa-plus-circle"></i>
+                    Create Server
+                </a>
+                <a href="{% url 'core:my_friends' %}" class="btn btn-view-friends">
+                    <i class="fas fa-user-friends"></i>
+                    Friends
+                </a>
+                <a href="{% url 'chat:direct_message_list' %}" class="btn btn-view-messages">
+                    <i class="fas fa-envelope"></i>
+                    Messages
                 </a>
             </div>
-            {% empty %}
-            <div class="no-servers">
-                <p>You haven't joined any servers yet.</p>
-            </div>
-            {% endfor %}
         </div>
     </div>
-    
-    <div class="main-content">
-        <div class="welcome-section">
-            <h1>Welcome, {{ request.user.username }}!</h1>
-            <p>Select a server or create a new one to get started.</p>
-            <div class="quick-actions">
-                <a href="{% url 'server_channels:create_server' %}" class="btn btn-primary">Create Server</a>
-                <a href="{% url 'server_channels:server_list' %}" class="btn btn-secondary">Browse Servers</a>
+
+    <div class="dashboard-content">
+        <!-- Left Sidebar - Server List -->
+        <aside class="servers-panel">
+            <div class="servers-panel-header">
+                <h3>Your Servers</h3>
+                <a href="{% url 'server_channels:server_list' %}" class="btn-link">View All</a>
             </div>
-        </div>
+            
+            {% if servers %}
+                <div class="servers-list-compact">
+                    {% for server in servers %}
+                    <a href="{% url 'server_channels:server_detail' server.id %}" class="server-item-compact">
+                        <div class="server-avatar">
+                            {% if server.icon %}
+                                <img src="{{ server.icon.url }}" alt="{{ server.name }}">
+                            {% else %}
+                                <div class="server-avatar-placeholder">{{ server.name|first|upper }}</div>
+                            {% endif %}
+                        </div>
+                        <div class="server-info-compact">
+                            <span class="server-name-compact">{{ server.name }}</span>
+                            <span class="server-members-count">
+                                <i class="fas fa-users"></i> {{ server.members.count }}
+                            </span>
+                        </div>
+                        <div class="server-notification-badge">
+                            {% if server.unread_count %}
+                                <span class="notification-count">{{ server.unread_count }}</span>
+                            {% endif %}
+                        </div>
+                    </a>
+                    {% endfor %}
+                </div>
+            {% else %}
+                <div class="empty-state-compact">
+                    <i class="fas fa-server"></i>
+                    <p>No servers yet</p>
+                    <a href="{% url 'server_channels:create_server' %}" class="btn-small btn-primary">
+                        Create Your First Server
+                    </a>
+                </div>
+            {% endif %}
+        </aside>
+
+        <!-- Main Content Area -->
+        <main class="main-dashboard-content">
+            <!-- Activity Overview Cards -->
+            <div class="stats-cards">
+                <div class="stat-card">
+                    <div class="stat-icon servers">
+                        <i class="fas fa-server"></i>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">Your Servers</span>
+                        <span class="stat-value">{{ servers.count }}</span>
+                    </div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon friends">
+                        <i class="fas fa-user-friends"></i>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">Friends</span>
+                        <span class="stat-value">{{ friends_count|default:"0" }}</span>
+                    </div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon messages">
+                        <i class="fas fa-comment"></i>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">Unread Messages</span>
+                        <span class="stat-value">{{ unread_messages|default:"0" }}</span>
+                    </div>
+                </div>
+                
+                <div class="stat-card">
+                    <div class="stat-icon invites">
+                        <i class="fas fa-envelope-open"></i>
+                    </div>
+                    <div class="stat-info">
+                        <span class="stat-label">Pending Invites</span>
+                        <span class="stat-value">{{ pending_invitations|default:"0" }}</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Recent Activity Section -->
+            <div class="activity-section">
+                <div class="section-header-dashboard">
+                    <h2>Recent Activity</h2>
+                    <div class="section-actions">
+                        <button class="filter-btn active" data-filter="all">All</button>
+                        <button class="filter-btn" data-filter="servers">Servers</button>
+                        <button class="filter-btn" data-filter="friends">Friends</button>
+                    </div>
+                </div>
+
+                <div class="activity-feed">
+                    <!-- Activity items would be dynamically generated -->
+                    <div class="activity-item">
+                        <div class="activity-icon new-server">
+                            <i class="fas fa-plus-circle"></i>
+                        </div>
+                        <div class="activity-content">
+                            <p class="activity-text">You created a new server <strong>Gaming Hub</strong></p>
+                            <span class="activity-time">2 hours ago</span>
+                        </div>
+                    </div>
+                    
+                    <div class="activity-item">
+                        <div class="activity-icon new-friend">
+                            <i class="fas fa-user-plus"></i>
+                        </div>
+                        <div class="activity-content">
+                            <p class="activity-text"><strong>John Doe</strong> accepted your friend request</p>
+                            <span class="activity-time">5 hours ago</span>
+                        </div>
+                    </div>
+                    
+                    <div class="activity-item">
+                        <div class="activity-icon new-message">
+                            <i class="fas fa-comment"></i>
+                        </div>
+                        <div class="activity-content">
+                            <p class="activity-text">New message in <strong>#general</strong></p>
+                            <span class="activity-time">1 day ago</span>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Quick Access Grid -->
+            <div class="quick-access-section">
+                <h2 class="section-title-dashboard">Quick Access</h2>
+                <div class="quick-access-grid">
+                    <a href="{% url 'server_channels:server_list' %}" class="quick-access-card">
+                        <div class="quick-access-icon">
+                            <i class="fas fa-compass"></i>
+                        </div>
+                        <h3>Explore Servers</h3>
+                        <p>Discover and join communities</p>
+                    </a>
+                    
+                    <a href="{% url 'core:my_invitations' %}" class="quick-access-card">
+                        <div class="quick-access-icon">
+                            <i class="fas fa-envelope"></i>
+                        </div>
+                        <h3>Server Invites</h3>
+                        <p>View pending invitations</p>
+                        {% if pending_invitations %}
+                        <span class="quick-access-badge">{{ pending_invitations }}</span>
+                        {% endif %}
+                    </a>
+                    
+                    <a href="{% url 'core:my_friends' %}" class="quick-access-card">
+                        <div class="quick-access-icon">
+                            <i class="fas fa-user-plus"></i>
+                        </div>
+                        <h3>Add Friends</h3>
+                        <p>Connect with new people</p>
+                    </a>
+                    
+                    <a href="{% url 'users:profile' %}" class="quick-access-card">
+                        <div class="quick-access-icon">
+                            <i class="fas fa-user-cog"></i>
+                        </div>
+                        <h3>Settings</h3>
+                        <p>Manage your profile</p>
+                    </a>
+                </div>
+            </div>
+        </main>
+
+        <!-- Right Sidebar - Friends Online -->
+        <aside class="online-panel">
+            <div class="online-panel-header">
+                <h3>Friends Online</h3>
+                <span class="online-count">{{ online_friends_count|default:"0" }}</span>
+            </div>
+            
+            <div class="online-friends-list">
+                {% if online_friends %}
+                    {% for friend in online_friends %}
+                    <a href="{% url 'chat:direct_messages' friend.id %}" class="online-friend-item">
+                        <div class="friend-avatar-container">
+                            {% if friend.profile.avatar %}
+                                <img src="{{ friend.profile.avatar.url }}" alt="{{ friend.username }}" class="friend-avatar">
+                            {% else %}
+                                <div class="friend-avatar-placeholder">{{ friend.username|first|upper }}</div>
+                            {% endif %}
+                            <span class="status-indicator online"></span>
+                        </div>
+                        <div class="friend-info-online">
+                            <span class="friend-name">{{ friend.username }}</span>
+                            <span class="friend-status">Online</span>
+                        </div>
+                    </a>
+                    {% endfor %}
+                {% else %}
+                    <div class="empty-state-online">
+                        <i class="fas fa-user-slash"></i>
+                        <p>No friends online</p>
+                    </div>
+                {% endif %}
+            </div>
+        </aside>
     </div>
 </div>
-{% endblock %} 
+
+<style>
+/* ===================================
+   DASHBOARD PAGE STYLES
+   =================================== */
+
+.dashboard-page {
+    background-color: var(--bg-primary);
+    min-height: 100vh;
+    padding-top: 0;
+}
+
+/* ===================================
+   DASHBOARD HEADER
+   =================================== */
+
+.dashboard-header {
+    background: linear-gradient(135deg, var(--bg-secondary) 0%, var(--bg-primary) 100%);
+    border-bottom: 1px solid var(--bg-tertiary);
+    padding: 32px 24px;
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.1);
+}
+
+.dashboard-header-content {
+    max-width: 1400px;
+    margin: 0 auto;
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 24px;
+}
+
+.welcome-message h1 {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--text-normal);
+    margin-bottom: 8px;
+}
+
+.user-name {
+    background: linear-gradient(135deg, #5865F2, #00aff4);
+    -webkit-background-clip: text;
+    -webkit-text-fill-color: transparent;
+    background-clip: text;
+}
+
+.welcome-message p {
+    color: var(--text-muted);
+    font-size: 1rem;
+}
+
+.quick-actions-bar {
+    display: flex;
+    gap: 12px;
+}
+
+.quick-actions-bar .btn {
+    padding: 12px 20px;
+    border-radius: 8px;
+    font-weight: 600;
+    font-size: 0.95rem;
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    transition: all 0.2s ease;
+    text-decoration: none;
+}
+
+.btn-create-server {
+    background: linear-gradient(135deg, #5865F2, #4752C4);
+    color: white;
+    box-shadow: 0 4px 12px rgba(88, 101, 242, 0.3);
+}
+
+.btn-create-server:hover {
+    transform: translateY(-2px);
+    box-shadow: 0 6px 16px rgba(88, 101, 242, 0.4);
+}
+
+.btn-view-friends,
+.btn-view-messages {
+    background: rgba(255, 255, 255, 0.05);
+    color: var(--text-normal);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.btn-view-friends:hover,
+.btn-view-messages:hover {
+    background: rgba(255, 255, 255, 0.1);
+    border-color: rgba(255, 255, 255, 0.2);
+}
+
+/* ===================================
+   DASHBOARD CONTENT LAYOUT
+   =================================== */
+
+.dashboard-content {
+    max-width: 1400px;
+    margin: 0 auto;
+    padding: 24px;
+    display: grid;
+    grid-template-columns: 280px 1fr 280px;
+    gap: 24px;
+}
+
+/* ===================================
+   SERVERS PANEL (LEFT SIDEBAR)
+   =================================== */
+
+.servers-panel {
+    background: var(--bg-secondary);
+    border-radius: 12px;
+    padding: 20px;
+    height: fit-content;
+    position: sticky;
+    top: 88px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.servers-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.servers-panel-header h3 {
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+}
+
+.btn-link {
+    color: var(--primary-color);
+    text-decoration: none;
+    font-size: 0.875rem;
+    font-weight: 600;
+    transition: color 0.2s ease;
+}
+
+.btn-link:hover {
+    color: var(--primary-hover);
+}
+
+.servers-list-compact {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 400px;
+    overflow-y: auto;
+}
+
+.server-item-compact {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    position: relative;
+}
+
+.server-item-compact:hover {
+    background: var(--bg-modifier-hover);
+}
+
+.server-avatar {
+    width: 40px;
+    height: 40px;
+    flex-shrink: 0;
+}
+
+.server-avatar img,
+.server-avatar-placeholder {
+    width: 40px;
+    height: 40px;
+    border-radius: 12px;
+    object-fit: cover;
+}
+
+.server-avatar-placeholder {
+    background: linear-gradient(135deg, #5865F2, #00aff4);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 1.1rem;
+}
+
+.server-info-compact {
+    flex: 1;
+    min-width: 0;
+    display: flex;
+    flex-direction: column;
+}
+
+.server-name-compact {
+    font-weight: 600;
+    color: var(--text-normal);
+    font-size: 0.95rem;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+}
+
+.server-members-count {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+.server-notification-badge {
+    position: absolute;
+    right: 10px;
+    top: 50%;
+    transform: translateY(-50%);
+}
+
+.notification-count {
+    background: var(--text-danger);
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 2px 6px;
+    border-radius: 10px;
+    min-width: 18px;
+    text-align: center;
+}
+
+/* ===================================
+   MAIN DASHBOARD CONTENT
+   =================================== */
+
+.main-dashboard-content {
+    display: flex;
+    flex-direction: column;
+    gap: 24px;
+}
+
+/* Stats Cards */
+.stats-cards {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+}
+
+.stat-card {
+    background: var(--bg-secondary);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 20px;
+    display: flex;
+    align-items: center;
+    gap: 16px;
+    transition: all 0.2s ease;
+}
+
+.stat-card:hover {
+    transform: translateY(-2px);
+    border-color: var(--primary-color);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+
+.stat-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 12px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+}
+
+.stat-icon.servers {
+    background: linear-gradient(135deg, rgba(88, 101, 242, 0.2), rgba(88, 101, 242, 0.1));
+    color: #5865F2;
+}
+
+.stat-icon.friends {
+    background: linear-gradient(135deg, rgba(59, 165, 93, 0.2), rgba(59, 165, 93, 0.1));
+    color: #3ba55d;
+}
+
+.stat-icon.messages {
+    background: linear-gradient(135deg, rgba(0, 175, 244, 0.2), rgba(0, 175, 244, 0.1));
+    color: #00aff4;
+}
+
+.stat-icon.invites {
+    background: linear-gradient(135deg, rgba(250, 168, 26, 0.2), rgba(250, 168, 26, 0.1));
+    color: #faa81a;
+}
+
+.stat-info {
+    display: flex;
+    flex-direction: column;
+}
+
+.stat-label {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+    margin-bottom: 4px;
+}
+
+.stat-value {
+    font-size: 1.75rem;
+    font-weight: 700;
+    color: var(--text-normal);
+}
+
+/* Activity Section */
+.activity-section {
+    background: var(--bg-secondary);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 24px;
+}
+
+.section-header-dashboard {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 20px;
+}
+
+.section-header-dashboard h2 {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text-normal);
+}
+
+.section-actions {
+    display: flex;
+    gap: 8px;
+}
+
+.filter-btn {
+    padding: 6px 12px;
+    background: transparent;
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 6px;
+    color: var(--text-muted);
+    font-size: 0.875rem;
+    font-weight: 500;
+    cursor: pointer;
+    transition: all 0.2s ease;
+}
+
+.filter-btn:hover {
+    background: var(--bg-modifier-hover);
+    color: var(--text-normal);
+}
+
+.filter-btn.active {
+    background: var(--primary-color);
+    border-color: var(--primary-color);
+    color: white;
+}
+
+.activity-feed {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+
+.activity-item {
+    display: flex;
+    align-items: flex-start;
+    gap: 12px;
+    padding: 12px;
+    border-radius: 8px;
+    transition: background 0.2s ease;
+}
+
+.activity-item:hover {
+    background: var(--bg-modifier-hover);
+}
+
+.activity-icon {
+    width: 40px;
+    height: 40px;
+    border-radius: 10px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    flex-shrink: 0;
+}
+
+.activity-icon.new-server {
+    background: rgba(88, 101, 242, 0.15);
+    color: #5865F2;
+}
+
+.activity-icon.new-friend {
+    background: rgba(59, 165, 93, 0.15);
+    color: #3ba55d;
+}
+
+.activity-icon.new-message {
+    background: rgba(0, 175, 244, 0.15);
+    color: #00aff4;
+}
+
+.activity-content {
+    flex: 1;
+}
+
+.activity-text {
+    color: var(--text-normal);
+    font-size: 0.95rem;
+    margin-bottom: 4px;
+}
+
+.activity-text strong {
+    color: var(--primary-color);
+    font-weight: 600;
+}
+
+.activity-time {
+    font-size: 0.8rem;
+    color: var(--text-muted);
+}
+
+/* Quick Access Section */
+.quick-access-section {
+    background: var(--bg-secondary);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 24px;
+}
+
+.section-title-dashboard {
+    font-size: 1.25rem;
+    font-weight: 700;
+    color: var(--text-normal);
+    margin-bottom: 20px;
+}
+
+.quick-access-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 16px;
+}
+
+.quick-access-card {
+    background: var(--bg-primary);
+    border: 1px solid rgba(255, 255, 255, 0.05);
+    border-radius: 12px;
+    padding: 20px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    text-align: center;
+}
+
+.quick-access-card:hover {
+    transform: translateY(-4px);
+    border-color: var(--primary-color);
+    box-shadow: 0 8px 20px rgba(0, 0, 0, 0.2);
+}
+
+.quick-access-icon {
+    width: 50px;
+    height: 50px;
+    border-radius: 12px;
+    background: linear-gradient(135deg, rgba(88, 101, 242, 0.2), rgba(0, 175, 244, 0.2));
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    margin-bottom: 12px;
+}
+
+.quick-access-icon i {
+    font-size: 1.5rem;
+    color: var(--primary-color);
+}
+
+.quick-access-card h3 {
+    font-size: 1rem;
+    font-weight: 600;
+    color: var(--text-normal);
+    margin-bottom: 6px;
+}
+
+.quick-access-card p {
+    font-size: 0.875rem;
+    color: var(--text-muted);
+}
+
+.quick-access-badge {
+    position: absolute;
+    top: 12px;
+    right: 12px;
+    background: var(--text-danger);
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 10px;
+}
+
+/* ===================================
+   ONLINE PANEL (RIGHT SIDEBAR)
+   =================================== */
+
+.online-panel {
+    background: var(--bg-secondary);
+    border-radius: 12px;
+    padding: 20px;
+    height: fit-content;
+    position: sticky;
+    top: 88px;
+    border: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.online-panel-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.1);
+}
+
+.online-panel-header h3 {
+    font-size: 0.875rem;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.5px;
+    color: var(--text-muted);
+}
+
+.online-count {
+    background: var(--status-online);
+    color: white;
+    font-size: 0.75rem;
+    font-weight: 700;
+    padding: 4px 8px;
+    border-radius: 10px;
+}
+
+.online-friends-list {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    max-height: 500px;
+    overflow-y: auto;
+}
+
+.online-friend-item {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    padding: 10px;
+    border-radius: 8px;
+    text-decoration: none;
+    transition: all 0.2s ease;
+}
+
+.online-friend-item:hover {
+    background: var(--bg-modifier-hover);
+}
+
+.friend-avatar-container {
+    position: relative;
+    flex-shrink: 0;
+}
+
+.friend-avatar,
+.friend-avatar-placeholder {
+    width: 36px;
+    height: 36px;
+    border-radius: 50%;
+    object-fit: cover;
+}
+
+.friend-avatar-placeholder {
+    background: linear-gradient(135deg, #5865F2, #00aff4);
+    color: white;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-weight: 700;
+    font-size: 1rem;
+}
+
+.status-indicator {
+    position: absolute;
+    bottom: -2px;
+    right: -2px;
+    width: 12px;
+    height: 12px;
+    border-radius: 50%;
+    border: 2px solid var(--bg-secondary);
+}
+
+.status-indicator.online {
+    background: var(--status-online);
+}
+
+.friend-info-online {
+    flex: 1;
+    display: flex;
+    flex-direction: column;
+}
+
+.friend-name {
+    font-weight: 600;
+    color: var(--text-normal);
+    font-size: 0.95rem;
+}
+
+.friend-status {
+    font-size: 0.8rem;
+    color: var(--status-online);
+}
+
+/* Empty States */
+.empty-state-compact,
+.empty-state-online {
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    padding: 32px 20px;
+    text-align: center;
+    color: var(--text-muted);
+}
+
+.empty-state-compact i,
+.empty-state-online i {
+    font-size: 2rem;
+    margin-bottom: 12px;
+    opacity: 0.5;
+}
+
+.empty-state-compact p,
+.empty-state-online p {
+    margin-bottom: 12px;
+}
+
+.btn-small {
+    padding: 8px 16px;
+    font-size: 0.875rem;
+    border-radius: 6px;
+    text-decoration: none;
+    display: inline-block;
+}
+
+/* ===================================
+   RESPONSIVE DESIGN
+   =================================== */
+
+@media (max-width: 1200px) {
+    .dashboard-content {
+        grid-template-columns: 240px 1fr;
+    }
+    
+    .online-panel {
+        display: none;
+    }
+}
+
+@media (max-width: 968px) {
+    .dashboard-header-content {
+        flex-direction: column;
+        align-items: flex-start;
+    }
+    
+    .quick-actions-bar {
+        width: 100%;
+        justify-content: stretch;
+    }
+    
+    .quick-actions-bar .btn {
+        flex: 1;
+        justify-content: center;
+    }
+    
+    .dashboard-content {
+        grid-template-columns: 1fr;
+    }
+    
+    .servers-panel {
+        position: static;
+    }
+}
+
+@media (max-width: 768px) {
+    .dashboard-header {
+        padding: 20px 16px;
+    }
+    
+    .welcome-message h1 {
+        font-size: 1.5rem;
+    }
+    
+    .quick-actions-bar {
+        flex-direction: column;
+    }
+    
+    .dashboard-content {
+        padding: 16px;
+    }
+    
+    .stats-cards {
+        grid-template-columns: repeat(2, 1fr);
+    }
+    
+    .quick-access-grid {
+        grid-template-columns: 1fr;
+    }
+}
+</style>
+
+<script>
+document.addEventListener('DOMContentLoaded', function() {
+    // Filter buttons functionality
+    const filterButtons = document.querySelectorAll('.filter-btn');
+    
+    filterButtons.forEach(button => {
+        button.addEventListener('click', function() {
+            filterButtons.forEach(btn => btn.classList.remove('active'));
+            this.classList.add('active');
+            
+            const filter = this.getAttribute('data-filter');
+            console.log('Filtering by:', filter);
+            // Add filtering logic here
+        });
+    });
+});
+</script>
+{% endblock %}
